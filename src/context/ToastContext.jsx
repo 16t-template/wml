@@ -36,7 +36,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={toastMethods}>
       {children}
       {/* Toast Container */}
-      <div className="fixed top-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm pointer-events-none">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] z-[99999] flex flex-col-reverse gap-2 max-w-sm pointer-events-none">
         {toasts.map((t) => {
           let bg = 'bg-white border-l-4 border-emerald-500 text-slate-800 shadow-xl';
           let icon = <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />;
@@ -55,7 +55,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={t.id}
-              className={`${bg} p-3.5 rounded-xl border border-slate-100 flex items-center justify-between gap-3 pointer-events-auto transition-all animate-in slide-in-from-top-2 duration-200`}
+              className={`${bg} p-3.5 rounded-xl border border-slate-100 flex items-center justify-between gap-3 pointer-events-auto transition-all animate-in slide-in-from-bottom-2 duration-200`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 {icon}

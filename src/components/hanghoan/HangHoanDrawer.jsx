@@ -24,6 +24,7 @@ export default function HangHoanDrawer({
   initialData = null,
   onClose,
   onSave,
+  onSaveAndNew,
   onDelete,
   onCopy,
   sanphamData = [],
@@ -738,8 +739,8 @@ export default function HangHoanDrawer({
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (e, { reopen = false } = {}) => {
+    e?.preventDefault?.();
     if (uploadingSlots[1] || uploadingSlots[2] || uploadingSlots[3]) {
       toast.warning('Ảnh đang được tải lên, vui lòng chờ trong giây lát...');
       return;
@@ -806,8 +807,20 @@ export default function HangHoanDrawer({
         ghi_chu: historyText,
       };
 
-      await onSave(payload, mode);
+      const ok = await onSave(payload, mode);
       onClose();
+      // "Thêm & mở lại": mở lại form trống rồi bật luôn máy quét QR
+      if (reopen && ok === true && onSaveAndNew) {
+        autoScanTriggeredRef.current = true; // chặn effect autoScan mở trùng
+        onSaveAndNew({ ngay_nhan: ngayNhan });
+        setTimeout(() => {
+          if (onOpenQrScan) {
+            onOpenQrScan((code) => {
+              handleMvdChange(code);
+            });
+          }
+        }, 150);
+      }
     } catch (err) {
       toast.error('Lỗi khi lưu: ' + err.message);
     } finally {
@@ -1545,6 +1558,18 @@ export default function HangHoanDrawer({
           >
             Hủy
           </button>
+
+          {(mode === 'create' || mode === 'copy') && onSaveAndNew && (
+            <button
+              type="button"
+              onClick={(e) => handleSubmit(e, { reopen: true })}
+              disabled={saving}
+              title="Lưu rồi mở lại form mới và bật quét QR"
+              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-lg text-sm transition-all shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5 disabled:opacity-60 shrink-0"
+            >
+              <span>Thêm &amp; mở lại</span>
+            </button>
+          )}
 
           <button
             type="button"

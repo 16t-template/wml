@@ -287,7 +287,7 @@ export default function HangHoanPage() {
 
 
   // Mở Form Thêm Mới đồng thời tự động kích hoạt máy quét QR / Barcode
-  const handleOpenCreateWithScan = () => {
+  const handleOpenCreateWithScan = (opts = {}) => {
     if (user?.role === 'kinhdoanh') {
       showToast('Tài khoản KINHDOANH không được thêm mới Dữ liệu Hàng hoàn.', 'warning');
       return;
@@ -295,7 +295,7 @@ export default function HangHoanPage() {
     ensureSanphamData();
     ensureUdctData();
     setSelectedItem({
-      ngay_nhan: filters.to || filters.from || todayStr,
+      ngay_nhan: opts.ngay_nhan || filters.to || filters.from || todayStr,
       mvd: '',
       mvd_2: '',
       ma_gian: '',
@@ -414,9 +414,11 @@ export default function HangHoanPage() {
         showToast('Đã thêm mới Hàng hoàn thành công!', 'success');
         setIsDrawerOpen(false);
         loadData();
+        return true;
       } catch (err) {
         console.error('Error adding Hang Hoan:', err);
         showToast('Lỗi khi thêm mới: ' + err.message, 'error');
+        return false;
       }
     } else {
       // Edit mode
@@ -872,6 +874,7 @@ export default function HangHoanPage() {
           setDrawerAutoScan(false);
         }}
         onSave={handleSave}
+        onSaveAndNew={(opts) => handleOpenCreateWithScan(opts)}
         onDelete={handleDelete}
         onCopy={handleCopy}
         onOpenImagePreview={setPreviewImage}
