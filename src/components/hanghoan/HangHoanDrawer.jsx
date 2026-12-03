@@ -1253,44 +1253,28 @@ export default function HangHoanDrawer({
               )}
             </div>
 
-            {/* SKU */}
-            <div>
-              <input
-                type="text"
-                value={sku}
-                onChange={(e) => setSku(e.target.value)}
-                placeholder="Mã SKU..."
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-700 bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
+            {mode !== 'create' ? (
+              <>
+                {/* SKU */}
+                <div>
+                  <input type="text" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Mã SKU..." className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-700 bg-slate-50 outline-none focus:ring-2 focus:ring-blue-500/20" />
+                </div>
 
-            {/* SLG with Steppers */}
-            <div>
-              <div className="flex items-center h-8">
-                <span className="px-2 text-[10px] font-bold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg h-full flex items-center uppercase">SLG</span>
-                <button
-                  type="button"
-                  onClick={() => setSlg((prev) => Math.max(1, prev - 1))}
-                  className="w-7 h-full flex items-center justify-center border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
-                >
-                  -
-                </button>
-                <input
-                  type="number"
-                  min="1"
-                  value={slg}
-                  onChange={(e) => setSlg(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="flex-1 w-full h-full text-center border-y border-slate-300 text-xs font-bold text-slate-900 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSlg((prev) => prev + 1)}
-                  className="w-7 h-full flex items-center justify-center border border-slate-300 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
-                >
-                  +
-                </button>
+                {/* SLG with Steppers */}
+                <div>
+                  <div className="flex items-center h-8">
+                    <span className="px-2 text-[10px] font-bold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg h-full flex items-center uppercase">SLG</span>
+                    <button type="button" onClick={() => setSlg((prev) => Math.max(1, prev - 1))} className="w-7 h-full flex items-center justify-center border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">-</button>
+                    <input type="number" min="1" value={slg} onChange={(e) => setSlg(Math.max(1, parseInt(e.target.value) || 1))} className="flex-1 w-full h-full text-center border-y border-slate-300 text-xs font-bold text-slate-900 outline-none" />
+                    <button type="button" onClick={() => setSlg((prev) => prev + 1)} className="w-7 h-full flex items-center justify-center border border-slate-300 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">+</button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="col-span-2">
+                <input type="text" value={tinhTrang} onChange={(e) => setTinhTrang(e.target.value)} placeholder="Tình trạng (vd: nguyên seal, vỡ vỏ, móp méo...)" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500/20" />
               </div>
-            </div>
+            )}
 
             {/* Hoàn / Trả và Kho của sản phẩm chính */}
             <div>
@@ -1309,8 +1293,8 @@ export default function HangHoanDrawer({
               </div>
             </div>
 
-            {/* Tình trạng */}
-            <div className="col-span-2">
+            {/* Tình trạng khi chỉnh sửa */}
+            {mode !== 'create' && <div className="col-span-2">
               <input
                 type="text"
                 value={tinhTrang}
@@ -1318,7 +1302,7 @@ export default function HangHoanDrawer({
                 placeholder="Tình trạng (vd: nguyên seal, vỡ vỏ, móp méo...)"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500/20"
               />
-            </div>
+            </div>}
 
             {/* Tên SP */}
             <div className="col-span-2">
