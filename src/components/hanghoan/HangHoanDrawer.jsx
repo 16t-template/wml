@@ -1301,6 +1301,14 @@ export default function HangHoanDrawer({
               </div>
             </div>
 
+            <div>
+              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
+                {['KHO', 'BH'].map((k) => (
+                  <button key={k} type="button" onClick={() => setKho(k)} className={`flex-1 h-full rounded text-[11px] font-bold ${kho === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{k}</button>
+                ))}
+              </div>
+            </div>
+
             {/* Tình trạng */}
             <div className="col-span-2">
               <input
@@ -1322,14 +1330,6 @@ export default function HangHoanDrawer({
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-500 bg-slate-50 outline-none cursor-not-allowed"
               />
             </div>
-            <div>
-              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
-                {['KHO', 'BH'].map((k) => (
-                  <button key={k} type="button" onClick={() => setKho(k)} className={`flex-1 h-full rounded text-[11px] font-bold ${kho === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{k}</button>
-                ))}
-              </div>
-            </div>
-
             {mode === 'edit' && relatedMvdItems.length > 0 && showRelatedMvd && (
               <div className="col-span-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2">
                 <div className="mb-1 text-[11px] font-bold text-indigo-700">
