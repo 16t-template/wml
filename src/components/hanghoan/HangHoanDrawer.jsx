@@ -1292,6 +1292,15 @@ export default function HangHoanDrawer({
               </div>
             </div>
 
+            {/* Hoàn / Trả và Kho của sản phẩm chính */}
+            <div>
+              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
+                {['Hoàn', 'Trả'].map((ht) => (
+                  <button key={ht} type="button" onClick={() => setHoanTra(ht)} className={`flex-1 h-full rounded text-[11px] font-bold ${hoanTra === ht ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{ht}</button>
+                ))}
+              </div>
+            </div>
+
             {/* Tình trạng */}
             <div className="col-span-2">
               <input
@@ -1312,15 +1321,6 @@ export default function HangHoanDrawer({
                 placeholder="Tên sản phẩm (tự động theo SKU CT)..."
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-500 bg-slate-50 outline-none cursor-not-allowed"
               />
-            </div>
-
-            {/* Hoàn / Trả và Kho của sản phẩm chính */}
-            <div>
-              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
-                {['Hoàn', 'Trả'].map((ht) => (
-                  <button key={ht} type="button" onClick={() => setHoanTra(ht)} className={`flex-1 h-full rounded text-[11px] font-bold ${hoanTra === ht ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{ht}</button>
-                ))}
-              </div>
             </div>
             <div>
               <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
