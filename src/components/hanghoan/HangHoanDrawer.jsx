@@ -509,16 +509,31 @@ export default function HangHoanDrawer({
     
     const mg = (currentMaGian || '').trim().toLowerCase();
     
+    // Chuẩn hóa HH Shop điền về cùng cấu trúc gợi ý với UD_CT.
+    // Ở đây MVD chính là MVD Hoàn; MVD gốc được giữ ở mvd_2.
+    const shopSuggestions = hhShopDienData.map(item => ({
+      ...item,
+      mvd: item.mvd_tra || '',
+      mvd_2: item.mvd || '',
+      sku_ct: item.sku_tra || item.sku || '',
+      id_sp_ct: item.sku_tra || item.sku || '',
+      id_sp: item.sku || '',
+      sku: item.sku || '',
+      so_luong: item.sl || '1',
+    }));
+
+    const allData = [...udctData, ...shopSuggestions];
+
     // Nếu gõ chính mã gian vào ô tìm kiếm, trả về các đơn của gian đó (giới hạn 15)
     if (mg && q === mg) {
-      return udctData
+      return allData
         .filter(item => (item.ma_gian || '').trim().toLowerCase() === mg)
         .reverse()
         .slice(0, 15);
     }
     
     // Tìm các dòng chứa q trong MVD hoặc MDH
-    const allMatches = udctData.filter(item => {
+    const allMatches = allData.filter(item => {
        const mvdStr = (item.mvd || '').toLowerCase();
        const mdhStr = (item.mdh || '').toLowerCase();
        return mvdStr.includes(q) || mdhStr.includes(q);
@@ -539,6 +554,7 @@ export default function HangHoanDrawer({
   const handleSelectRichSuggestion = (item, targetField) => {
     if (targetField === 'mvd') {
       setMvd(item.mvd || item.mdh || '');
+      if (item.mvd_2) setMvd2(item.mvd_2);
       checkDuplicateNotice((item.mvd || item.mdh || '').trim());
     } else if (targetField === 'mvd2') {
       setMvd2(item.mvd || item.mdh || '');
