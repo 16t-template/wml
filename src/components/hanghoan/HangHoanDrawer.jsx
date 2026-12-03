@@ -375,7 +375,12 @@ export default function HangHoanDrawer({
       });
       if (match) {
         if (match.ma_gian) setMaGian(match.ma_gian);
-        if (match.sku_tra || match.sku) setSkuCt(match.sku_tra || match.sku);
+        if (match.sku_tra || match.sku) {
+          const shopSkuCt = (match.sku_tra || match.sku).toString().trim().toUpperCase();
+          setSkuCt(shopSkuCt);
+          setSku(shopSkuCt.includes('-') ? shopSkuCt.split('-')[0] : shopSkuCt.substring(0, 4));
+        }
+        if (match.ten_sp) setTenSp(match.ten_sp);
         if (match.mvd) setMvd2(match.mvd);
         if (match.mdh) setMdh(match.mdh);
       }
@@ -594,7 +599,9 @@ export default function HangHoanDrawer({
       if (targetField !== 'mdh' && item.mdh) setMdh(item.mdh);
       
       const skuCtVal = item.id_sp_ct || item.sku_ct || '';
-      let finalSku = item.id_sp || item.sku || (skuCtVal ? (skuCtVal.includes('-') ? skuCtVal.split('-')[0] : skuCtVal.substring(0, 4)) : '');
+      let finalSku = item.mvd_2
+        ? (skuCtVal ? (skuCtVal.includes('-') ? skuCtVal.split('-')[0] : skuCtVal.substring(0, 4)) : '')
+        : (item.id_sp || item.sku || (skuCtVal ? (skuCtVal.includes('-') ? skuCtVal.split('-')[0] : skuCtVal.substring(0, 4)) : ''));
       let finalTenSp = item.ten_sp || '';
       
       if (skuCtVal && sanphamData.length) {
@@ -1253,7 +1260,7 @@ export default function HangHoanDrawer({
               )}
             </div>
 
-            {mode !== 'create' ? (
+            {mode === 'edit' ? (
               <>
                 {/* SKU */}
                 <div>
@@ -1271,8 +1278,18 @@ export default function HangHoanDrawer({
                 </div>
               </>
             ) : (
-              <div className="col-span-2">
-                <input type="text" value={tinhTrang} onChange={(e) => setTinhTrang(e.target.value)} placeholder="Tình trạng (vd: nguyên seal, vỡ vỏ, móp méo...)" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500/20" />
+              <div className="col-span-2 grid grid-cols-4 gap-1">
+                <div className="col-span-3 min-w-0">
+                  <input type="text" value={tinhTrang} onChange={(e) => setTinhTrang(e.target.value)} placeholder="Tình trạng (vd: nguyên seal, vỡ vỏ, móp méo...)" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500/20" />
+                </div>
+                <div className="col-span-1 min-w-0">
+                  <div className="flex items-center h-8">
+                    {mode === 'edit' && <span className="px-2 text-[10px] font-bold text-slate-500 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg h-full flex items-center uppercase">SLG</span>}
+                    <button type="button" onClick={() => setSlg((prev) => Math.max(1, prev - 1))} className="w-7 h-full flex items-center justify-center border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">-</button>
+                    <input type="number" min="1" value={slg} onChange={(e) => setSlg(Math.max(1, parseInt(e.target.value) || 1))} className="flex-1 w-full h-full text-center border-y border-slate-300 text-xs font-bold text-slate-900 outline-none" />
+                    <button type="button" onClick={() => setSlg((prev) => prev + 1)} className="w-7 h-full flex items-center justify-center border border-slate-300 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">+</button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1294,7 +1311,7 @@ export default function HangHoanDrawer({
             </div>
 
             {/* Tình trạng khi chỉnh sửa */}
-            {mode !== 'create' && <div className="col-span-2">
+            {mode === 'edit' && <div className="col-span-2">
               <input
                 type="text"
                 value={tinhTrang}

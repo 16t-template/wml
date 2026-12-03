@@ -196,6 +196,7 @@ export default function HangHoanPage() {
           mdh: (row[4] || '').toString().trim(),
           ma_gian: (row[5] || '').toString().trim(),
           sku: (row[6] || '').toString().trim(),
+          ten_sp: (row[7] || '').toString().trim(),
           mvd_tra: (row[8] || '').toString().trim(),
           sku_tra: (row[9] || '').toString().trim(),
         }));
