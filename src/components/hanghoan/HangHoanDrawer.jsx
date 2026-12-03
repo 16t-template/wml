@@ -29,6 +29,7 @@ export default function HangHoanDrawer({
   onCopy,
   sanphamData = [],
   udctData = [],
+  hhShopDienData = [],
   hangHoanData = [],
   onOpenQrScan,
   onOpenImagePreview,
@@ -302,7 +303,7 @@ export default function HangHoanDrawer({
 
   // Tự động điền dữ liệu khi UD_CT được load hoặc khi MVD/MVD2/MDH thay đổi
   useEffect(() => {
-    if (mode !== 'create' || !isOpen || udctData.length === 0) return;
+    if (mode !== 'create' || !isOpen) return;
 
     const findMatch = (val) => {
       if (!val) return null;
@@ -337,6 +338,27 @@ export default function HangHoanDrawer({
       field = 'mdh';
     }
 
+    // Phân loại theo nguồn: khớp UD_CT là Hoàn; không khớp UD_CT là Trả.
+    const matchedUdct = Boolean(match);
+    if (mvd) setHoanTra(matchedUdct ? 'Hoàn' : 'Trả');
+
+    // Nếu không có trong UD_CT, đối chiếu MVD chính với cột MVD Hoàn của HH Shop điền.
+    // Ánh xạ: Mã gian -> Mã gian, SKU chi tiết -> SKU Shop,
+    // MVD 2 -> Mã vận đơn, Mã đơn hàng -> Mã đơn hàng.
+    if (!match && mvd && hhShopDienData.length > 0) {
+      const cleanMvd = mvd.replace(/[\r\n\t]/g, '').trim().toUpperCase();
+      match = [...hhShopDienData].reverse().find((item) => {
+        const mvdHoan = (item.mvd_tra || '').replace(/[\r\n\t]/g, '').trim().toUpperCase();
+        return mvdHoan && mvdHoan === cleanMvd;
+      });
+      if (match) {
+        if (match.ma_gian) setMaGian(match.ma_gian);
+        if (match.sku_tra || match.sku) setSkuCt(match.sku_tra || match.sku);
+        if (match.mvd) setMvd2(match.mvd);
+        if (match.mdh) setMdh(match.mdh);
+      }
+    }
+
     if (match) {
       if (match.ma_gian) setMaGian(match.ma_gian);
       if (field !== 'mdh' && match.mdh) setMdh(match.mdh);
@@ -359,7 +381,7 @@ export default function HangHoanDrawer({
       if (!tenSp && finalTenSp) setTenSp(finalTenSp);
       if (slg === 1 && (match.slg_xuat || match.so_luong)) setSlg(parseFloat(match.slg_xuat || match.so_luong) || 1);
     }
-  }, [udctData, isOpen, mvd, mvd2, mdh, mode]);
+  }, [udctData, hhShopDienData, isOpen, mvd, mvd2, mdh, mode]);
 
   useEffect(() => {
     if (!skuCt) {

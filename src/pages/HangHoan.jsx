@@ -28,6 +28,7 @@ export default function HangHoanPage() {
   const [data, setData] = useState([]);
   const [sanphamData, setSanphamData] = useState([]);
   const [udctData, setUdctData] = useState([]);
+  const [hhShopDienData, setHhShopDienData] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Filters
@@ -183,14 +184,39 @@ export default function HangHoanPage() {
     return [];
   }, [udctData.length]);
 
+  // Lazy Load HH Shop điền để tra cứu bổ sung khi MVD không có trong UD_CT
+  const ensureHhShopDienData = useCallback(async () => {
+    if (hhShopDienData.length > 0) return hhShopDienData;
+    try {
+      const rows = await fetchSheetData(`${CONFIG.hhShopDienSheetName}!A:R`);
+      if (rows && rows.length > 1) {
+        const parsed = rows.slice(1).map((row, idx) => ({
+          rowIndex: idx + 2,
+          mvd: (row[3] || '').toString().trim(),
+          mdh: (row[4] || '').toString().trim(),
+          ma_gian: (row[5] || '').toString().trim(),
+          sku: (row[6] || '').toString().trim(),
+          mvd_tra: (row[8] || '').toString().trim(),
+          sku_tra: (row[9] || '').toString().trim(),
+        }));
+        setHhShopDienData(parsed);
+        return parsed;
+      }
+    } catch (e) {
+      console.error('Lazy load HH Shop điền error:', e);
+    }
+    return [];
+  }, [hhShopDienData.length]);
+
   useEffect(() => {
     loadData();
     // Preload for offline suggestions
     if (navigator.onLine) {
       ensureSanphamData();
       ensureUdctData();
+      ensureHhShopDienData();
     }
-  }, [loadData, ensureSanphamData, ensureUdctData]);
+  }, [loadData, ensureSanphamData, ensureUdctData, ensureHhShopDienData]);
 
   // Tự động quét Realtime ngầm mỗi 25s và làm mới khi quay lại tab
   useAutoSync(loadData, { sheetName: CONFIG.hhbhSheetName });
@@ -867,6 +893,7 @@ export default function HangHoanPage() {
         initialData={selectedItem}
         sanphamData={sanphamData}
         udctData={udctData}
+        hhShopDienData={hhShopDienData}
         hangHoanData={data}
         autoScan={drawerAutoScan}
         onClose={() => {
