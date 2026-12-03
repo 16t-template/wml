@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -978,24 +979,14 @@ export default function DonHangPage() {
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value);
+              <DateRangePicker
+                from={fromDate}
+                to={toDate}
+                onChange={({ from, to }) => {
+                  setFromDate(from);
+                  setToDate(to);
                   setCurrentPage(1);
                 }}
-                className="bg-transparent text-xs font-bold text-slate-800 outline-none"
-              />
-              <span className="text-slate-400 font-bold">➔</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => {
-                  setToDate(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="bg-transparent text-xs font-bold text-slate-800 outline-none"
               />
               <button
                 onClick={() => {

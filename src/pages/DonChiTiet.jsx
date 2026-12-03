@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
 import ResizableTh from '../components/common/ResizableTh';
@@ -68,14 +69,19 @@ export default function DonChiTietPage() {
       const today = getTodayYmd();
       setFromDate(today);
       setToDate(today);
-    } else if (type === 'thisWeek') {
-      const { from, to } = getCurrentWeekRangeYmd();
-      setFromDate(from);
-      setToDate(to);
+    } else if (type === 'yesterday') {
+      const day = shiftDate(getTodayYmd(), -1);
+      setFromDate(day);
+      setToDate(day);
+    } else if (type === 'lastWeek') {
+      setFromDate(shiftDate(getTodayYmd(), -7));
+      setToDate(getTodayYmd());
     } else if (type === 'thisMonth') {
-      const { from, to } = getCurrentMonthRangeYmd();
-      setFromDate(from);
-      setToDate(to);
+      setFromDate(shiftDate(getTodayYmd(), -30));
+      setToDate(getTodayYmd());
+    } else if (type === 'last3Months') {
+      setFromDate(shiftDate(getTodayYmd(), -90));
+      setToDate(getTodayYmd());
     }
     setCurrentPage(1);
   };
@@ -326,8 +332,18 @@ export default function DonChiTietPage() {
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
+          <DateRangePicker
+            from={fromDate}
+            to={toDate}
+            onChange={({ from, to }) => {
+              setFromDate(from);
+              setToDate(to);
+              setCurrentPage(1);
+            }}
+            triggerClassName="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-white"
+          />
           {/* Quick Date Presets */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-bold">
+          <div className="!hidden flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-bold">
             <button
               onClick={() => setQuickDate('today')}
               className={`px-2.5 py-1 rounded-md transition-all ${
@@ -361,7 +377,7 @@ export default function DonChiTietPage() {
           </div>
 
           {/* Stepper Date Picker */}
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-xs">
+          <div className="!hidden flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-xs">
             <button
               onClick={() => {
                 setFromDate((p) => shiftDate(p, -1));
@@ -373,24 +389,14 @@ export default function DonChiTietPage() {
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value);
+            <DateRangePicker
+              from={fromDate}
+              to={toDate}
+              onChange={({ from, to }) => {
+                setFromDate(from);
+                setToDate(to);
                 setCurrentPage(1);
               }}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none"
-            />
-            <span className="text-slate-400 font-bold">➔</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none"
             />
             <button
               onClick={() => {

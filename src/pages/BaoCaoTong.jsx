@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
 import { fetchSheetData } from '../services/googleSheetsApi';
@@ -471,18 +472,13 @@ export default function BaoCaoTongPage() {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none"
-            />
-            <span className="text-slate-400 font-bold">➔</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none"
+            <DateRangePicker
+              from={fromDate}
+              to={toDate}
+              onChange={({ from, to }) => {
+                setFromDate(from);
+                setToDate(to);
+              }}
             />
             <button
               onClick={() => {

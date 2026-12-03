@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { toYMD, shiftDate } from '../../utils/dateUtils';
+import DateRangePicker from '../common/DateRangePicker';
 
 export default function HangHoanFilter(props) {
   const {
@@ -266,13 +267,17 @@ export default function HangHoanFilter(props) {
            >
              <ChevronLeft className="w-4 h-4"/>
            </button>
-           <div 
-             className="h-8 px-1.5 sm:px-3 flex items-center justify-center bg-slate-50 border border-slate-200 text-[11px] font-bold text-indigo-700 min-w-[80px] sm:min-w-[110px] text-center cursor-pointer hover:bg-indigo-50 transition-colors"
-             onClick={() => setIsFilterOpen(true)}
-             title="Nhấn để chọn ngày cụ thể"
-           >
-             {dateDisplay}
-           </div>
+           <DateRangePicker
+             from={currentFrom}
+             to={currentTo}
+             onChange={({ from, to }) => {
+               updateFrom(from);
+               updateTo(to);
+             }}
+             title="Nhấn để chọn ngày"
+             triggerContent={dateDisplay}
+             triggerClassName="h-8 px-1.5 sm:px-3 flex items-center justify-center bg-slate-50 border border-slate-200 text-[11px] font-bold text-indigo-700 min-w-[80px] sm:min-w-[110px] text-center cursor-pointer hover:bg-indigo-50 transition-colors"
+           />
            <button 
              type="button"
              onClick={() => handleStepDate(1)} 
@@ -388,40 +393,19 @@ export default function HangHoanFilter(props) {
            </div>
            
            <div className="space-y-4">
-             {/* Chọn Ngày */}
-             <div>
-               <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Khoảng thời gian</label>
-               
-               <div className="flex flex-wrap gap-1.5 mb-2.5">
-                 <button onClick={() => setQuickDate('today')} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 px-2 py-1 rounded font-bold transition-colors cursor-pointer">Hôm nay</button>
-                 <button onClick={() => setQuickDate('yesterday')} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 px-2 py-1 rounded font-bold transition-colors cursor-pointer">Hôm qua</button>
-                 <button onClick={() => setQuickDate('thisWeek')} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 px-2 py-1 rounded font-bold transition-colors cursor-pointer">Tuần này</button>
-                 <button onClick={() => setQuickDate('lastWeek')} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 px-2 py-1 rounded font-bold transition-colors cursor-pointer">Tuần trước</button>
-                 <button onClick={() => setQuickDate('thisMonth')} className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 px-2 py-1 rounded font-bold transition-colors cursor-pointer">Tháng này</button>
-               </div>
-
-               <div className="flex items-center gap-1.5">
-                 <button onClick={() => updateFrom(shiftDate(currentFrom, -1))} className="px-1.5 py-1 bg-slate-100 rounded text-slate-600 hover:bg-slate-200 cursor-pointer font-bold">-</button>
-                 <input 
-                   type="date" 
-                   value={currentFrom} 
-                   onChange={(e) => updateFrom(e.target.value)} 
-                   className="flex-1 min-w-0 h-8 px-1 text-center bg-slate-50 border border-slate-200 rounded text-[11px] focus:ring-2 focus:ring-blue-500/20 outline-none" 
-                 />
-                 <button onClick={() => updateFrom(shiftDate(currentFrom, 1))} className="px-1.5 py-1 bg-slate-100 rounded text-slate-600 hover:bg-slate-200 cursor-pointer font-bold">+</button>
-                 
-                 <span className="text-slate-300 font-bold px-0.5">-</span>
-                 
-                 <button onClick={() => updateTo(shiftDate(currentTo, -1))} className="px-1.5 py-1 bg-slate-100 rounded text-slate-600 hover:bg-slate-200 cursor-pointer font-bold">-</button>
-                 <input 
-                   type="date" 
-                   value={currentTo} 
-                   onChange={(e) => updateTo(e.target.value)} 
-                   className="flex-1 min-w-0 h-8 px-1 text-center bg-slate-50 border border-slate-200 rounded text-[11px] focus:ring-2 focus:ring-blue-500/20 outline-none" 
-                 />
-                 <button onClick={() => updateTo(shiftDate(currentTo, 1))} className="px-1.5 py-1 bg-slate-100 rounded text-slate-600 hover:bg-slate-200 cursor-pointer font-bold">+</button>
-               </div>
-             </div>
+              {/* Chọn khoảng ngày bằng lịch hai tháng */}
+              <div>
+                <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Khoảng thời gian</label>
+                <DateRangePicker
+                  from={currentFrom}
+                  to={currentTo}
+                  onChange={({ from, to }) => {
+                    updateFrom(from);
+                    updateTo(to);
+                  }}
+                  triggerClassName="w-full h-8 px-3 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white"
+                />
+              </div>
 
              {/* Chọn Kho */}
              <div>

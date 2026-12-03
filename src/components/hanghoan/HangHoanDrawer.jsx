@@ -1016,7 +1016,7 @@ export default function HangHoanDrawer({
                     {duplicateMvdItems.map((item, index) => (
                       <div key={item.rowIndex || index} className="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white/70 px-2 py-1 text-[10px]">
                         <span className="min-w-0 flex-1 truncate">
-                          {item.ngay_nhan || '-'} · {item.ma_gian || '-'} · {item.sku_ct || item.sku || '-'} · SLG {item.slg || '1'}
+                          {item.ngay_nhan || '-'} · {item.ma_gian || '-'} · {item.sku_ct || item.sku || '-'} · SLG {item.slg || '1'} · {item.trang_thai || '-'}
                         </span>
                         {onOpenExisting && (
                           <button type="button" onClick={() => onOpenExisting(item)} className="shrink-0 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-700">

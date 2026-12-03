@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
 import ResizableTh from '../components/common/ResizableTh';
@@ -316,12 +317,10 @@ export default function BanDonPage() {
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-1 px-1 text-xs font-semibold text-slate-700">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <input
-                type="date"
+              <DateRangePicker
+                single
                 value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                onChange={(v) => setDateFilter(v)}
               />
             </div>
             <button

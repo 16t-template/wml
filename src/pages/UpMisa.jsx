@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
 import FooterPortal from '../components/common/FooterPortal';
@@ -233,15 +234,13 @@ export default function UpMisaPage() {
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg p-1">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 ml-1" />
-            <input
-              type="date"
+            <DateRangePicker
+              single
               value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value);
+              onChange={(v) => {
+                setDateFilter(v);
                 setCurrentPage(1);
               }}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none"
             />
             {dateFilter && (
               <button
