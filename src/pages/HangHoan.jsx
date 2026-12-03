@@ -547,6 +547,19 @@ export default function HangHoanPage() {
     }
   };
 
+  const handleSaveRelated = async (edits) => {
+    const updates = Object.entries(edits).flatMap(([rowIndex, item]) => ([
+      { range: `${CONFIG.hhbhSheetName}!J${rowIndex}`, values: [[item.sku || '']] },
+      { range: `${CONFIG.hhbhSheetName}!K${rowIndex}`, values: [[item.sku_ct || '']] },
+      { range: `${CONFIG.hhbhSheetName}!L${rowIndex}`, values: [[item.slg || '1']] },
+      { range: `${CONFIG.hhbhSheetName}!M${rowIndex}`, values: [[item.ten_sp || '']] },
+      { range: `${CONFIG.hhbhSheetName}!O${rowIndex}`, values: [[item.tinh_trang || '']] },
+      { range: `${CONFIG.hhbhSheetName}!P${rowIndex}`, values: [[item.trang_thai || 'Hoàn']] },
+      { range: `${CONFIG.hhbhSheetName}!U${rowIndex}`, values: [[item.kho || 'KHO']] },
+    ]));
+    if (updates.length) await batchUpdateSheetValues(updates);
+  };
+
   // Handle Delete
   const handleDelete = async () => {
     if (!selectedItem || !selectedItem.rowIndex) return;
@@ -901,9 +914,14 @@ export default function HangHoanPage() {
           setDrawerAutoScan(false);
         }}
         onSave={handleSave}
+        onSaveRelated={handleSaveRelated}
         onSaveAndNew={(opts) => handleOpenCreateWithScan(opts)}
         onDelete={handleDelete}
         onCopy={handleCopy}
+        onOpenExisting={(item) => {
+          setIsDrawerOpen(false);
+          setTimeout(() => handleOpenDetail(item), 0);
+        }}
         onOpenImagePreview={setPreviewImage}
         onOpenQrScan={(callback) => setDrawerScanCallback(() => callback)}
       />

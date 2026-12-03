@@ -24,9 +24,11 @@ export default function HangHoanDrawer({
   initialData = null,
   onClose,
   onSave,
+  onSaveRelated,
   onSaveAndNew,
   onDelete,
   onCopy,
+  onOpenExisting,
   sanphamData = [],
   udctData = [],
   hhShopDienData = [],
@@ -78,9 +80,29 @@ export default function HangHoanDrawer({
   const [historyText, setHistoryText] = useState('');
   const [saving, setSaving] = useState(false);
   const [duplicateMvdNotice, setDuplicateMvdNotice] = useState('');
+  const [duplicateMvdItems, setDuplicateMvdItems] = useState([]);
   const [cameraModalSlot, setCameraModalSlot] = useState(null);
   const [copiedMvd2, setCopiedMvd2] = useState(false);
+  const [relatedEdits, setRelatedEdits] = useState({});
+  const [showRelatedMvd, setShowRelatedMvd] = useState(true);
   const autoScanTriggeredRef = useRef(false);
+
+  const relatedMvdItems = useMemo(() => {
+    if (mode !== 'edit' || !mvd) return [];
+    const key = mvd.toString().replace(/[\r\n\t]/g, '').trim().toUpperCase();
+    return hangHoanData.filter((item) => {
+      const itemKey = (item.mvd || '').toString().replace(/[\r\n\t]/g, '').trim().toUpperCase();
+      return itemKey === key && item.rowIndex !== initialData?.rowIndex;
+    });
+  }, [mode, mvd, hangHoanData, initialData]);
+
+  useEffect(() => {
+    setRelatedEdits(Object.fromEntries(relatedMvdItems.map((item) => [item.rowIndex, {
+      sku_ct: item.sku_ct || '', sku: item.sku || '', slg: item.slg || '1',
+      tinh_trang: item.tinh_trang || '', ten_sp: item.ten_sp || '',
+      trang_thai: item.trang_thai || 'Hoàn', kho: item.kho || 'KHO',
+    }])));
+  }, [relatedMvdItems]);
 
   const handleCopyMvd2 = async () => {
     const val = (mvd2 || '').trim().replace(/[\r\n\t]/g, '');
@@ -454,11 +476,13 @@ export default function HangHoanDrawer({
       }
 
       setDuplicateMvdNotice('');
+      setDuplicateMvdItems([]);
       setSkuCtSuggestions([]);
       setSkuCtFirstChar('');
       setMvdSuggestions([]);
       setMvd2Suggestions([]);
       setMdhSuggestions([]);
+      setShowRelatedMvd(true);
     }
   }, [isOpen, initialData, mode]);
 
@@ -657,7 +681,7 @@ export default function HangHoanDrawer({
   };
 
   const checkDuplicateNotice = (val) => {
-    const duplicate = hangHoanData.find(item => {
+    const duplicates = hangHoanData.filter(item => {
       const isDuplicateMvd = (item.mvd || '').toString().trim() === val || (item.mvd_2 || '').toString().trim() === val;
       if (!isDuplicateMvd) return false;
       if (mode === 'edit' && initialData && item.rowIndex === initialData.rowIndex) {
@@ -666,10 +690,12 @@ export default function HangHoanDrawer({
       return true;
     });
 
-    if (duplicate) {
-      setDuplicateMvdNotice(`MVD đã có trong Hàng hoàn ngày ${duplicate.ngay_nhan || '?'}`);
+    if (duplicates.length > 0) {
+      setDuplicateMvdNotice(`MVD đã có ${duplicates.length} dòng trong Hàng hoàn`);
+      setDuplicateMvdItems(duplicates);
     } else {
       setDuplicateMvdNotice('');
+      setDuplicateMvdItems([]);
     }
   };
 
@@ -846,6 +872,9 @@ export default function HangHoanDrawer({
       };
 
       const ok = await onSave(payload, mode);
+      if (mode === 'edit' && onSaveRelated && Object.keys(relatedEdits).length > 0) {
+        await onSaveRelated(relatedEdits);
+      }
       onClose();
       // "Thêm & mở lại": mở lại form trống rồi bật luôn máy quét QR
       if (reopen && ok === true && onSaveAndNew) {
@@ -897,6 +926,12 @@ export default function HangHoanDrawer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {mode === 'edit' && relatedMvdItems.length > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-700" title="Hiển thị sản phẩm khác cùng MVD">
+                <input type="checkbox" checked={showRelatedMvd} onChange={(e) => setShowRelatedMvd(e.target.checked)} className="accent-indigo-600" />
+                <span>SP cùng MVD</span>
+              </label>
+            )}
             {mode === 'edit' && !isKinhDoanh && (
               <button
                 type="button"
@@ -965,9 +1000,25 @@ export default function HangHoanDrawer({
                           {/* Duplicate MVD Notice */}
             {duplicateMvdNotice && (
               <div className="col-span-2">
-                <div className="bg-amber-50 text-amber-700 px-3 py-2 rounded-lg border border-amber-200 text-xs font-bold flex gap-2 items-center">
+                <div className="bg-amber-50 text-amber-700 px-3 py-2 rounded-lg border border-amber-200 text-xs font-bold">
+                  <div className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
                   <span>{duplicateMvdNotice}</span>
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {duplicateMvdItems.map((item, index) => (
+                      <div key={item.rowIndex || index} className="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white/70 px-2 py-1 text-[10px]">
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.ngay_nhan || '-'} · {item.ma_gian || '-'} · {item.sku_ct || item.sku || '-'} · SLG {item.slg || '1'}
+                        </span>
+                        {onOpenExisting && (
+                          <button type="button" onClick={() => onOpenExisting(item)} className="shrink-0 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-700">
+                            Mở chỉnh sửa {index + 1}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -1241,46 +1292,6 @@ export default function HangHoanDrawer({
               </div>
             </div>
 
-            {/* Hoàn / Trả */}
-            <div>
-              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
-                {['Hoàn', 'Trả'].map((ht) => (
-                  <button
-                    key={ht}
-                    type="button"
-                    onClick={() => setHoanTra(ht)}
-                    className={`flex-1 h-full rounded text-[11px] font-bold transition-all ${
-                      hoanTra === ht
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {ht}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Kho */}
-            <div>
-              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
-                {['KHO', 'BH'].map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setKho(k)}
-                    className={`flex-1 h-full rounded text-[11px] font-bold transition-all ${
-                      kho === k
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {k}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Tình trạng */}
             <div className="col-span-2">
               <input
@@ -1302,6 +1313,93 @@ export default function HangHoanDrawer({
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-500 bg-slate-50 outline-none cursor-not-allowed"
               />
             </div>
+
+            {/* Hoàn / Trả và Kho của sản phẩm chính */}
+            <div>
+              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
+                {['Hoàn', 'Trả'].map((ht) => (
+                  <button key={ht} type="button" onClick={() => setHoanTra(ht)} className={`flex-1 h-full rounded text-[11px] font-bold ${hoanTra === ht ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{ht}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center h-8 p-0.5 border border-slate-300 rounded-lg bg-slate-100 gap-1">
+                {['KHO', 'BH'].map((k) => (
+                  <button key={k} type="button" onClick={() => setKho(k)} className={`flex-1 h-full rounded text-[11px] font-bold ${kho === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>{k}</button>
+                ))}
+              </div>
+            </div>
+
+            {mode === 'edit' && relatedMvdItems.length > 0 && showRelatedMvd && (
+              <div className="col-span-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2">
+                <div className="mb-1 text-[11px] font-bold text-indigo-700">
+                  Sản phẩm khác cùng MVD ({relatedMvdItems.length})
+                </div>
+                <div className="space-y-1">
+                  {relatedMvdItems.map((item) => {
+                    const edit = relatedEdits[item.rowIndex] || item;
+                    const update = (field, value) => setRelatedEdits((prev) => {
+                      const next = { ...prev, [item.rowIndex]: { ...prev[item.rowIndex], [field]: value } };
+                      if (field === 'sku_ct') {
+                        const sp = sanphamData.find((s) => (s.sku_ct || s.sku_con || s.id_sp_ct || '').trim().toLowerCase() === value.trim().toLowerCase());
+                        if (sp) {
+                          next[item.rowIndex].sku = sp.sku || sp.id_sp || next[item.rowIndex].sku;
+                          next[item.rowIndex].ten_sp = sp.ten_sp || sp.ten || next[item.rowIndex].ten_sp;
+                        }
+                      }
+                      return next;
+                    });
+                    const relatedQuery = (edit.sku_ct || '').trim().toLowerCase();
+                    const skuSuggestions = relatedQuery ? [
+                      ...sanphamData.map((s) => ({ sku_ct: s.sku_ct || s.sku_con || s.id_sp_ct, sku: s.sku || s.id_sp, ten_sp: s.ten_sp || s.ten })) ,
+                      ...udctData.map((u) => ({ sku_ct: u.sku_ct || u.id_sp_ct, sku: u.sku || u.id_sp, ten_sp: u.ten_sp }))
+                    ].filter((s, index, list) => s.sku_ct && (s.sku_ct.toLowerCase().includes(relatedQuery) || (s.sku || '').toLowerCase().includes(relatedQuery)) && list.findIndex((x) => (x.sku_ct || '').toLowerCase() === s.sku_ct.toLowerCase()) === index).slice(0, 8) : [];
+                    return (
+                      <div key={item.rowIndex} className="space-y-1 rounded-md border border-indigo-100 bg-white p-2 text-xs">
+                        <div className="grid grid-cols-[1fr_115px] gap-1">
+                          <div className="relative">
+                            <input value={edit.sku_ct || ''} onChange={(e) => update('sku_ct', e.target.value)} onFocus={(e) => update('sku_ct', e.target.value)} placeholder="SKU chi tiết..." className="w-full rounded border border-slate-200 px-2 py-1 font-semibold" />
+                            {skuSuggestions.length > 0 && (
+                              <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-40 overflow-y-auto rounded border border-slate-200 bg-white shadow-lg">
+                                {skuSuggestions.map((suggestion) => (
+                                  <button key={suggestion.sku_ct} type="button" onClick={() => { update('sku_ct', suggestion.sku_ct); }} className="block w-full border-b border-slate-100 px-2 py-1.5 text-left text-[11px] hover:bg-indigo-50">
+                                    <span className="font-bold text-indigo-700">{suggestion.sku_ct}</span>
+                                    <span className="ml-2 text-slate-500">{suggestion.sku || ''}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <input placeholder="Ký tự đầu..." className="w-full rounded border border-slate-200 px-2 py-1 text-slate-500" />
+                        </div>
+                        <div className="grid grid-cols-[1fr_80px] gap-1">
+                          <input value={edit.sku || ''} onChange={(e) => update('sku', e.target.value)} placeholder="Mã SKU..." className="w-full rounded border border-slate-200 px-2 py-1" />
+                          <div className="flex h-7 items-center">
+                            <button type="button" onClick={() => update('slg', Math.max(1, (parseInt(edit.slg, 10) || 1) - 1))} className="h-full w-6 rounded-l border border-slate-200 bg-slate-100 font-bold">-</button>
+                            <input type="number" min="1" value={edit.slg || '1'} onChange={(e) => update('slg', Math.max(1, parseInt(e.target.value) || 1))} className="h-full w-full border-y border-slate-200 px-1 text-center font-bold" />
+                            <button type="button" onClick={() => update('slg', (parseInt(edit.slg, 10) || 1) + 1)} className="h-full w-6 rounded-r border border-slate-200 bg-slate-100 font-bold">+</button>
+                          </div>
+                        </div>
+                        <input value={edit.tinh_trang || ''} onChange={(e) => update('tinh_trang', e.target.value)} placeholder="Tình trạng..." className="w-full rounded border border-slate-200 px-2 py-1" />
+                        <input value={edit.ten_sp || ''} onChange={(e) => update('ten_sp', e.target.value)} placeholder="Tên sản phẩm..." className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1" />
+                        <div className="grid grid-cols-2 gap-1">
+                          <div className="flex h-7 items-center rounded border border-slate-200 bg-slate-100 p-0.5">
+                            {['Hoàn', 'Trả'].map((value) => (
+                              <button key={value} type="button" onClick={() => update('trang_thai', value)} className={`flex-1 rounded text-[10px] font-bold ${edit.trang_thai === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{value}</button>
+                            ))}
+                          </div>
+                          <div className="flex h-7 items-center rounded border border-slate-200 bg-slate-100 p-0.5">
+                            {['KHO', 'BH'].map((value) => (
+                              <button key={value} type="button" onClick={() => update('kho', value)} className={`flex-1 rounded text-[10px] font-bold ${edit.kho === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{value}</button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
 {/* MVD 2 */}
               <div className="col-span-2 relative">
