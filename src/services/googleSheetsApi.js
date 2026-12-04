@@ -227,13 +227,18 @@ export async function fetchAuthData() {
   const data = await fetchSheetData(CONFIG.authSheetName, null, true);
   if (!data || data.length <= 1) return [];
 
-  const headers = data[0].map(h => (h || '').toString().trim().toLowerCase());
-  const getIndex = (name) => headers.indexOf(name.toLowerCase());
-  const idxId = getIndex('id');
-  const idxHoten = getIndex('hoten');
-  const idxQuyen = getIndex('quyen');
-  const idxMatKhau = getIndex('mat_khau');
-  const idxTinhTrang = getIndex('tinhtrang');
+  const normalizeHeader = (value) => (value || '').toString().trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_-]+/g, '');
+  const headers = data[0].map(normalizeHeader);
+  const getIndex = (names) => {
+    const aliases = Array.isArray(names) ? names : [names];
+    return headers.findIndex((header) => aliases.some((name) => header === normalizeHeader(name)));
+  };
+  const idxId = getIndex(['id', 'ma nhan vien', 'ma nv', 'tai khoan', 'username']);
+  const idxHoten = getIndex(['hoten', 'ho ten', 'ten nhan vien', 'name']);
+  const idxQuyen = getIndex(['quyen', 'quyen han', 'role', 'vai tro']);
+  const idxMatKhau = getIndex(['mat_khau', 'mat khau', 'password', 'pass', 'mk']);
+  const idxTinhTrang = getIndex(['tinhtrang', 'tinh trang', 'trang thai', 'status']);
 
   // Google Sheets cắt bỏ ô trống cuối dòng, nên row[i] có thể undefined
   const cell = (row, idx, fallbackIdx = -1) => {
@@ -244,9 +249,9 @@ export async function fetchAuthData() {
   return data.slice(1).map(row => ({
     id: cell(row, idxId, 0),
     name: cell(row, idxHoten, 1),
-    role: cell(row, idxQuyen).toLowerCase() || 'user',
-    password: cell(row, idxMatKhau),
-    tinhTrang: cell(row, idxTinhTrang),
+    role: cell(row, idxQuyen, 2).toLowerCase() || 'user',
+    password: cell(row, idxMatKhau, 3),
+    tinhTrang: cell(row, idxTinhTrang, 4),
     raw: row
   })).filter(user => user.id && user.password);
 }
