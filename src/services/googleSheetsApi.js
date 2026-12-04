@@ -7,6 +7,9 @@ let tokenExpiry = 0;
 let tokenRequestPromise = null;
 
 const SHEET_RANGES = {
+  // DSNV chỉ dùng bảng tài khoản; giới hạn vùng đọc để tránh Google Sheets
+  // từ chối yêu cầu vùng A1:AF900000 khi đăng nhập.
+  DSNV: { read: 'A:Z' },
   default: {
     read: 'A1:AF900000',
     clear: 'A2:AF900000',

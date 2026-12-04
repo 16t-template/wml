@@ -34,8 +34,9 @@ export default function HangHoanPage() {
   // Filters
   const todayStr = toYMD(new Date());
   const [filters, setFilters] = useState({
-    from: todayStr,
-    to: todayStr,
+    // Mở màn Hàng hoàn sẽ tải toàn bộ dữ liệu; ngày thêm mới vẫn dùng hôm nay ở form.
+    from: '',
+    to: '',
     kho: '',
     maGian: '',
     trangThai: '',
@@ -437,7 +438,8 @@ export default function HangHoanPage() {
       ];
 
       try {
-        await appendSheetData(`${CONFIG.hhbhSheetName}!A:A`, [newRow]);
+        const saved = await appendSheetData(`${CONFIG.hhbhSheetName}!A:A`, [newRow]);
+        if (!saved) throw new Error('Google Sheets không xác nhận đã thêm dòng mới.');
         showToast('Đã thêm mới Hàng hoàn thành công!', 'success');
         setIsDrawerOpen(false);
         loadData();
@@ -668,7 +670,8 @@ export default function HangHoanPage() {
     ];
 
     try {
-      await appendSheetData(`${CONFIG.hhbhSheetName}!A:A`, [newRow]);
+      const saved = await appendSheetData(`${CONFIG.hhbhSheetName}!A:A`, [newRow]);
+      if (!saved) throw new Error('Google Sheets không xác nhận đã thêm dòng mới.');
       showToast(`Đã thêm MVD: ${mvd}`, 'success');
       loadData();
     } catch (err) {
