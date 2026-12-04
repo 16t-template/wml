@@ -249,9 +249,10 @@ export async function fetchAuthData() {
   return data.slice(1).map(row => ({
     id: cell(row, idxId, 0),
     name: cell(row, idxHoten, 1),
-    role: cell(row, idxQuyen, 2).toLowerCase() || 'user',
-    password: cell(row, idxMatKhau, 3),
-    tinhTrang: cell(row, idxTinhTrang, 4),
+    // Theo DSNV hiện tại: TINHTRANG = cột T, QUYEN = U, mat_khau = V.
+    role: cell(row, idxQuyen, 20).toLowerCase() || 'user',
+    password: cell(row, idxMatKhau, 21),
+    tinhTrang: cell(row, idxTinhTrang, 19),
     raw: row
   })).filter(user => user.id && user.password);
 }
