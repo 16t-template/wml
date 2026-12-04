@@ -62,6 +62,8 @@ ChartJS.register(
   LineController
 );
 
+const TRANG_THAI_TRONG = '__TRONG__';
+
 export default function BaoCaoPage() {
   const { showToast } = useToast();
   const todayStr = toYMD(new Date());
@@ -155,9 +157,29 @@ export default function BaoCaoPage() {
     return [...new Set(udctData.map((i) => i.ma_gian).filter(Boolean))].sort();
   }, [udctData]);
 
+  // Danh sách trạng thái lấy theo khoảng ngày + gian hàng đang lọc (kèm số đơn),
+  // có thêm lựa chọn "Trống" cho đơn chưa có trạng thái
   const trangThaiList = useMemo(() => {
-    return [...new Set(udctData.map((i) => i.trang_thai).filter(Boolean))].sort();
-  }, [udctData]);
+    const counts = new Map();
+    let empty = 0;
+    udctData.forEach((i) => {
+      const ymd = toYMD(i.ngay);
+      if (fromDate && ymd < fromDate) return;
+      if (toDate && ymd > toDate) return;
+      if (maGianFilter && i.ma_gian !== maGianFilter) return;
+      const st = (i.trang_thai || '').trim();
+      if (!st) empty++;
+      else counts.set(st, (counts.get(st) || 0) + 1);
+    });
+    const list = [...counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], 'vi'))
+      .map(([value, count]) => ({ value, label: value, count }));
+    list.unshift({ value: TRANG_THAI_TRONG, label: 'Trống', count: empty });
+    if (trangThaiFilter && !list.some((t) => t.value === trangThaiFilter)) {
+      list.push({ value: trangThaiFilter, label: trangThaiFilter, count: 0 });
+    }
+    return list;
+  }, [udctData, fromDate, toDate, maGianFilter, trangThaiFilter]);
 
   const skuList = useMemo(() => {
     const set = new Set();
@@ -205,7 +227,9 @@ export default function BaoCaoPage() {
       if (fromDate && itemYMD < fromDate) return false;
       if (toDate && itemYMD > toDate) return false;
       if (maGianFilter && item.ma_gian !== maGianFilter) return false;
-      if (trangThaiFilter && (item.trang_thai || '').toLowerCase() !== trangThaiFilter.toLowerCase()) return false;
+      if (trangThaiFilter === TRANG_THAI_TRONG) {
+        if ((item.trang_thai || '').trim()) return false;
+      } else if (trangThaiFilter && (item.trang_thai || '').trim().toLowerCase() !== trangThaiFilter.toLowerCase()) return false;
       if (skuFilter) {
         const sf = skuFilter.trim().toLowerCase();
         const itemSku = (item.id_sp_ct || item.id_sp || '').toLowerCase();
@@ -406,7 +430,7 @@ export default function BaoCaoPage() {
       text += `\nLỌC THEO MÃ GIAN: ${maGianFilter}\n`;
     }
     if (trangThaiFilter) {
-      text += `LỌC THEO TRẠNG THÁI: ${trangThaiFilter}\n`;
+      text += `LỌC THEO TRẠNG THÁI: ${trangThaiFilter === TRANG_THAI_TRONG ? 'Trống' : trangThaiFilter}\n`;
     }
     if (skuFilter) {
       text += `LỌC THEO MÃ SKU: ${skuFilter}\n`;
@@ -416,6 +440,35 @@ export default function BaoCaoPage() {
   }, [filteredData, fromDate, toDate, kpiData, sanStats, maGianFilter, trangThaiFilter, skuFilter]);
 
   // Copy text report handler
+  // Sao chép toàn bộ mã SKU trong bảng "Thống kê theo Mã SKU", nối liền bằng dấu phẩy
+  const handleCopySkuList = async () => {
+    const text = idspStats.map((s) => s.idsp).filter(Boolean).join(',');
+    if (!text) {
+      showToast('Không có mã SKU để sao chép!', 'warning');
+      return;
+    }
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+    }
+    if (ok) showToast(`Đã sao chép ${idspStats.length} mã SKU!`, 'success');
+    else showToast('Không thể sao chép mã SKU', 'error');
+  };
+
   const handleCopyTextReport = async () => {
     if (!textSummary || filteredData.length === 0) {
       showToast('Không có nội dung báo cáo để sao chép!', 'warning');
@@ -1102,8 +1155,8 @@ export default function BaoCaoPage() {
           >
             <option value="">Tất cả Trạng thái</option>
             {trangThaiList.map((t) => (
-              <option key={t} value={t}>
-                {t}
+              <option key={t.value} value={t.value}>
+                {t.label} ({t.count})
               </option>
             ))}
           </select>
@@ -1346,7 +1399,19 @@ export default function BaoCaoPage() {
         {/* SKU Table */}
         <div className="lg:col-span-6 bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden flex flex-col">
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-            <h3 className="font-bold text-xs uppercase text-slate-700">Thống kê theo Mã SKU</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-xs uppercase text-slate-700">Thống kê theo Mã SKU</h3>
+              <button
+                type="button"
+                onClick={handleCopySkuList}
+                disabled={idspStats.length === 0}
+                title="Sao chép tất cả mã SKU, cách nhau bằng dấu phẩy"
+                className="flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors disabled:opacity-40"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy SKU
+              </button>
+            </div>
             <span className="text-xs text-slate-500">{idspStats.length} SKU</span>
           </div>
 
