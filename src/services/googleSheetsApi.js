@@ -224,7 +224,8 @@ export async function fetchSheetData(sheetNameOrRange, customRange = null, force
 
 export async function fetchAuthData() {
   // Luôn tải mới khi đăng nhập để nhận ngay mật khẩu vừa đổi trên sheet (không dùng cache 15 phút)
-  const data = await fetchSheetData(CONFIG.authSheetName, null, true);
+  // DSNV hiện có 22 cột (A:V); đọc vùng hữu hạn giúp Google Sheets trả dữ liệu ổn định.
+  const data = await fetchSheetData(`${CONFIG.authSheetName}!A1:V1000`, null, true);
   if (!data || data.length <= 1) return [];
 
   const normalizeHeader = (value) => (value || '').toString().trim().toLowerCase()
