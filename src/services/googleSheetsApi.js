@@ -224,7 +224,7 @@ export async function fetchSheetData(sheetNameOrRange, customRange = null, force
 
 export async function fetchAuthData() {
   // Luôn tải mới khi đăng nhập để nhận ngay mật khẩu vừa đổi trên sheet (không dùng cache 15 phút)
-  // DSNV hiện có 22 cột (A:V); đọc vùng hữu hạn giúp Google Sheets trả dữ liệu ổn định.
+  // Đọc đầy đủ vùng DSNV để giữ nguyên thông tin trạng thái và hồ sơ nhân viên.
   const data = await fetchSheetData(`${CONFIG.authSheetName}!A1:V1000`, null, true);
   if (!data || data.length <= 1) return [];
 
@@ -250,7 +250,6 @@ export async function fetchAuthData() {
   return data.slice(1).map(row => ({
     id: cell(row, idxId, 0),
     name: cell(row, idxHoten, 1),
-    // Theo DSNV hiện tại: TINHTRANG = cột T, QUYEN = U, mat_khau = V.
     role: cell(row, idxQuyen, 20).toLowerCase() || 'user',
     password: cell(row, idxMatKhau, 21),
     tinhTrang: cell(row, idxTinhTrang, 19),
