@@ -708,34 +708,150 @@ export default function DonHangPage() {
   };
 
   // Upload Excel Handler
-  const handleExcelUpload = (e) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  // Tải file Excel đơn hàng từ sàn lên sheet UDCT (chuyển từ bản cũ handleExcelUploadDonhang).
+  // Tên file dạng: x_x_<Miền>_<Sàn>_<yyyy-mm-dd>_x_<Khung giờ>.xlsx, ví dụ ..._HCM_SHP_2026-12-04_..._8H.xlsx
+  const handleExcelUpload = async (e) => {
+    const input = e.target;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (files.length === 0) return;
+    if (user && ['demo', 'kinhdoanh'].includes(user.role)) {
+      showToast('Tài khoản này không được phép tải Excel cho Đơn chi tiết.', 'warning');
+      return;
+    }
 
-    const file = files[0];
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      try {
-        const data = new Uint8Array(evt.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+    const parseFileName = (fileName) => {
+      const parts = fileName.replace(/\.xlsx?$/i, '').split('_');
+      const mienRaw = parts[2] || '';
+      const sanRaw = parts[3] || '';
+      const ngay = parts[4] || '';
+      let khungH = parts[6] || '';
+      if (khungH.toUpperCase().includes('H')) khungH = khungH.toUpperCase().split('H')[0] + 'H';
+      const mienMap = { HCM: 'MN', HN: 'MB' };
+      const sanMap = { SHP: 'shopee', DN: 'đơn ngoài', BEST: 'best', TT: 'tiktok' };
+      return {
+        mien: mienMap[mienRaw.toUpperCase()] || mienRaw,
+        san: sanMap[sanRaw.toUpperCase()] || sanRaw,
+        ngay,
+        khung_h: khungH,
+      };
+    };
+    const randomStr = (len) => {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      let out = '';
+      for (let i = 0; i < len; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+      return out;
+    };
+    const genId = (parts) => parts.join(' | ').toUpperCase();
+    const priceOf = (idSp) => {
+      const key = (idSp || '').toString().trim().toLowerCase();
+      if (!key) return '';
+      const sp = sanphamData.find((s) => (s.id_sp || '').toString().trim().toLowerCase() === key);
+      return sp ? sp.gia_ban : '';
+    };
 
-        if (json.length <= 1) {
-          showToast('File Excel không có dữ liệu!', 'warning');
-          return;
+    setActionLoading(true);
+    try {
+      const appendValues = [];
+      const skippedFiles = [];
+      let filesProcessed = 0;
+
+      for (const file of files) {
+        const info = parseFileName(file.name);
+        if (!info.san || !info.ngay) {
+          skippedFiles.push(file.name);
+          continue;
+        }
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const sheetName = workbook.SheetNames.find((n) => n.includes('Tổng đơn')) || workbook.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '' });
+        if (!rows || rows.length < 2) {
+          skippedFiles.push(file.name);
+          continue;
         }
 
-        showToast(`Đã đọc ${json.length - 1} dòng từ file Excel. Đang xử lý tải lên...`, 'info');
-        loadData();
-      } catch (err) {
-        console.error('Excel parse error:', err);
-        showToast('Lỗi đọc file Excel: ' + err.message, 'error');
+        let ngay = info.ngay;
+        if (ngay.includes('-')) {
+          const d = ngay.split('-');
+          if (d.length === 3 && d[0].length === 4) ngay = `${d[2]}/${d[1]}/${d[0]}`;
+        }
+        const kh = (info.khung_h || '').toUpperCase();
+
+        for (const row of rows.slice(1)) {
+          const str = (i) => (row[i] ?? '').toString();
+          const cB = str(1);
+          const cC = str(2);
+          const tenSp = str(8);
+          const skuShopUp = str(9).trim().toUpperCase();
+
+          let mdh;
+          let mvd;
+          let sl;
+          if (info.san === 'tiktok' || info.san === 'best' || info.san === 'đơn ngoài') {
+            mdh = str(6);
+            mvd = str(6);
+            sl = str(10);
+          } else {
+            mdh = str(3);
+            mvd = info.san === 'shopee' && kh === '10H' ? str(3) : str(6);
+            sl = str(15);
+          }
+          if (!mdh && !mvd) continue;
+
+          const idSp = cC.trim().toUpperCase();
+          let idSpCt = '';
+          if (skuShopUp.substring(0, 4) === idSp) {
+            idSpCt = skuShopUp.substring(0, 10);
+          } else {
+            const matches = sanphamData.filter(
+              (s) => (s.id_sp || '').toString().trim().toUpperCase() === idSp && (s.sku_con || '').toString().trim().length > 5
+            );
+            if (matches.length === 1) idSpCt = matches[0].sku_con || '';
+          }
+          const price = priceOf(idSp);
+
+          const base = [ngay, 'xuất', 'hằng ngày', info.mien];
+          const upDon = [...base, info.san, info.khung_h, cB, mdh, mvd];
+          const newRow = [
+            genId([...upDon, skuShopUp, sl, randomStr(8)]),
+            genId(upDon),
+            genId(base),
+            genId([...base, idSp]),
+            ngay.toUpperCase(), 'XUẤT', 'HẰNG NGÀY', info.mien.toUpperCase(),
+            info.san, info.khung_h, cB, mvd, mdh,
+            skuShopUp, sl, idSp, idSpCt,
+            tenSp,
+          ];
+          while (newRow.length <= 30) newRow.push('');
+          newRow[18] = sl; // SLG xuất
+          if (price !== '') newRow[30] = price; // AE: đơn giá
+          appendValues.push(newRow);
+        }
+        filesProcessed++;
       }
-    };
-    reader.readAsArrayBuffer(file);
-    e.target.value = '';
+
+      if (appendValues.length === 0) {
+        showToast(
+          skippedFiles.length
+            ? `Không đọc được dữ liệu. Kiểm tra tên file đúng dạng ..._HCM_SHP_2026-12-04_..._8H.xlsx: ${skippedFiles.join(', ')}`
+            : 'Không có dữ liệu hợp lệ để tải lên!',
+          'warning',
+          6000
+        );
+        return;
+      }
+
+      const ok = await appendSheetRows(CONFIG.udctSheetName, appendValues);
+      if (!ok) throw new Error('Không ghi được vào Google Sheet (kiểm tra quyền truy cập).');
+      showToast(`Đã tải lên ${appendValues.length} dòng từ ${filesProcessed} file!`, 'success');
+      if (skippedFiles.length) showToast(`Bỏ qua file không đúng định dạng: ${skippedFiles.join(', ')}`, 'warning', 6000);
+      loadData();
+    } catch (err) {
+      console.error('Excel upload error:', err);
+      showToast('Lỗi tải Excel: ' + err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   // Open Drawer
@@ -1387,7 +1503,7 @@ export default function DonHangPage() {
               <Upload className="w-3.5 h-3.5" />
               <span>Tải Excel</span>
             </div>
-            <input type="file" accept=".xlsx, .xls" onChange={handleExcelUpload} className="hidden" />
+            <input type="file" accept=".xlsx, .xls" multiple onChange={handleExcelUpload} disabled={actionLoading} className="hidden" />
           </label>
         </div>
       </div>
