@@ -34,9 +34,9 @@ export default function HangHoanPage() {
   // Filters
   const todayStr = toYMD(new Date());
   const [filters, setFilters] = useState({
-    // Mở màn Hàng hoàn sẽ tải toàn bộ dữ liệu; ngày thêm mới vẫn dùng hôm nay ở form.
-    from: '',
-    to: '',
+    // Mở màn Hàng hoàn mặc định lọc theo hôm nay
+    from: todayStr,
+    to: todayStr,
     kho: '',
     maGian: '',
     trangThai: '',
@@ -864,7 +864,12 @@ export default function HangHoanPage() {
         onExportSkuTong={handleExportSkuTong}
         onExportFull={handleExportFull}
         onExportMisa={handleExportMisa}
-        onReload={loadData}
+        onReload={() => {
+          // Tải lại: đưa bộ lọc ngày về hôm nay rồi tải dữ liệu mới
+          const today = toYMD(new Date());
+          setFilters((prev) => ({ ...prev, from: today, to: today }));
+          loadData();
+        }}
         loading={loading}
       />
 
