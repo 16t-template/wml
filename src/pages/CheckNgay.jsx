@@ -4,16 +4,25 @@ import Pagination from '../components/common/Pagination';
 import FooterPortal from '../components/common/FooterPortal';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
-import { fetchSheetData, appendSheetData } from '../services/googleSheetsApi';
+import { fetchSheetData, appendSheetData, batchUpdateSheetValues, deleteSheetRow, deleteSheetRows } from '../services/googleSheetsApi';
 import QRScannerModal from '../components/common/QRScannerModal';
 import CheckNgayThongKe from '../components/checkngay/CheckNgayThongKe';
+import HangHoanQuickEdit from '../components/checkngay/HangHoanQuickEdit';
+import CheckNgayPasteModal from '../components/checkngay/CheckNgayPasteModal';
 import { exportToExcel } from '../services/excelExport';
 import { toYMD, parseDmyToYmd, formatYmdToDmy, shiftDate } from '../utils/dateUtils';
-import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck, Plus, X, QrCode, Loader2, List, BarChart3 } from 'lucide-react';
+import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck, Plus, X, QrCode, Loader2, List, ClipboardPaste, BarChart3, Trash2 } from 'lucide-react';
 
 // Sheet CHECK_NGAY: id | ngày | mvd trả | mdh trả | ten gian | mã gian
 const normalizeDate = (val) => toYMD(val) || parseDmyToYmd(val) || '';
 const normMvd = (v) => (v ?? '').toString().trim().toUpperCase();
+// Mã gian hiển thị: lấy cột Mã gian; nếu trống hoặc "-" thì lấy mã trong ngoặc của Tên gian, vd "Best Buy (CGV)" -> CGV
+const deriveGian = (maGian, tenGian) => {
+  const mg = (maGian || '').trim().toUpperCase();
+  if (mg && mg !== '-') return mg;
+  const m = (tenGian || '').match(/\(([A-Za-z0-9]{2,6})\)\s*$/);
+  return m ? m[1].toUpperCase() : '';
+};
 
 export default function CheckNgayPage() {
   const { showToast } = useToast();
@@ -23,6 +32,9 @@ export default function CheckNgayPage() {
   const [hhMvdSet, setHhMvdSet] = useState(() => new Set());
   const [hhRows, setHhRows] = useState([]);
   const [tab, setTab] = useState('list'); // 'list' | 'thongke'
+  const [tkGian, setTkGian] = useState('');
+  const [tkKho, setTkKho] = useState('');
+  const [tkTrangThai, setTkTrangThai] = useState('');
   const [statusFilter, setStatusFilter] = useState(''); // '' | 'co' | 'chua'
   const [loading, setLoading] = useState(false);
   const [fromDate, setFromDate] = useState(todayStr);
@@ -53,12 +65,20 @@ export default function CheckNgayPage() {
       setHhRows(
         (hhRows || [])
           .slice(1)
-          .map((r) => ({
+          .map((r, idx) => ({
+            rowIndex: idx + 2,
             ngay: normalizeDate(r[1]),
             mvd: (r[2] ?? '').toString().trim(),
             mvd_2: (r[3] ?? '').toString().trim(),
             ma_gian: (r[4] ?? '').toString().trim(),
             id_dh: (r[22] ?? '').toString().trim(),
+            sku_ct: (r[10] ?? '').toString().trim(),
+            trang_thai: (r[15] ?? '').toString().trim(),
+            kho: (r[20] ?? '').toString().trim(),
+            sku: (r[9] ?? '').toString().trim(),
+            ten_sp: (r[12] ?? '').toString().trim(),
+            ghi_chu: (r[13] ?? '').toString(),
+            tinh_trang: (r[14] ?? '').toString().trim(),
           }))
           .filter((r) => r.mvd || r.mvd_2)
       );
@@ -92,10 +112,12 @@ export default function CheckNgayPage() {
             mdh: (r[iMdh] ?? '').toString().trim(),
             ten_gian: (r[iTenGian] ?? '').toString().trim(),
             ma_gian: (r[iMaGian] ?? '').toString().trim(),
+            gian: deriveGian((r[iMaGian] ?? '').toString(), (r[iTenGian] ?? '').toString()),
           };
         })
         .filter((r) => r.id || r.mvd || r.ngayRaw);
       setRows(parsed);
+      setSelected(new Set());
     } catch (err) {
       console.error('Load CHECK_NGAY error:', err);
       showToast('Lỗi tải dữ liệu Check ngày: ' + err.message, 'error');
@@ -125,7 +147,69 @@ export default function CheckNgayPage() {
     return [...m.keys()].sort((a, b) => a.localeCompare(b, 'vi'));
   }, [rows]);
 
+  const [pasteOpen, setPasteOpen] = useState(false); // dán nhiều dòng
+  const [editHhRow, setEditHhRow] = useState(null); // dòng Hàng hoàn đang sửa (tab Thống kê)
+  const [editRow, setEditRow] = useState(null); // dòng đang sửa (null = thêm mới)
+
+  const openEdit = (r) => {
+    setEditRow(r);
+    setAddForm({ ngay: r.ngay || todayStr, mvd: r.mvd, mdh: r.mdh, ten_gian: r.ten_gian, ma_gian: r.gian || r.ma_gian });
+    setAddOpen(true);
+    setTimeout(() => mvdInputRef.current?.focus(), 100);
+  };
+
+  const handleDelete = async () => {
+    if (!editRow) return;
+    if (!window.confirm(`Xóa dòng ID ${editRow.id || '?'} (MVD ${editRow.mvd || '-'}) khỏi sheet CHECK_NGAY?`)) return;
+    setSaving(true);
+    try {
+      const ok = await deleteSheetRow(CONFIG.checkNgaySheetName, editRow.rowIndex);
+      if (!ok) throw new Error('Không xóa được dòng trên Google Sheet');
+      showToast(`Đã xóa dòng ID ${editRow.id || ''}`, 'success');
+      setAddOpen(false);
+      setEditRow(null);
+      loadData();
+    } catch (err) {
+      showToast('Lỗi xóa: ' + err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ---- Chọn nhiều dòng để xóa ----
+  const [selected, setSelected] = useState(() => new Set()); // rowIndex các dòng đã tích
+  const toggleSel = (ri) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      n.has(ri) ? n.delete(ri) : n.add(ri);
+      return n;
+    });
+
+  // Xóa các dòng theo rowIndex (1 dòng từ nút thùng rác, hoặc các dòng đã tích)
+  const deleteRows = async (list) => {
+    if (list.length === 0) return;
+    const ids = list.map((r) => r.id || '?');
+    const msg =
+      list.length === 1
+        ? `Xóa dòng ID ${ids[0]} (MVD ${list[0].mvd || '-'}) khỏi sheet CHECK_NGAY?`
+        : `Xóa ${list.length} dòng (ID ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? '…' : ''}) khỏi sheet CHECK_NGAY?
+Không hoàn tác được.`;
+    if (!window.confirm(msg)) return;
+    setLoading(true);
+    try {
+      const ok = await deleteSheetRows(CONFIG.checkNgaySheetName, list.map((r) => r.rowIndex));
+      if (!ok) throw new Error('Không xóa được trên Google Sheet');
+      showToast(`Đã xóa ${list.length} dòng`, 'success');
+      setSelected(new Set());
+      await loadData();
+    } catch (err) {
+      showToast('Lỗi xóa: ' + err.message, 'error');
+      setLoading(false);
+    }
+  };
+
   const openAdd = () => {
+    setEditRow(null);
     setAddForm(emptyForm(toDate || todayStr));
     setAddOpen(true);
     setTimeout(() => mvdInputRef.current?.focus(), 100);
@@ -151,8 +235,36 @@ export default function CheckNgayPage() {
       showToast('Vui lòng nhập MVD trả hoặc MDH trả', 'warning');
       return;
     }
-    const dup = mvd && rows.find((r) => r.mvd && r.mvd.toUpperCase() === mvd.toUpperCase());
-    if (dup && !window.confirm(`MVD ${mvd} đã có ở dòng ID ${dup.id || '?'} (${dup.ngayRaw}). Vẫn thêm?`)) return;
+    const dup =
+      mvd &&
+      rows.find(
+        (r) => r.mvd && r.mvd.toUpperCase() === mvd.toUpperCase() && (!editRow || r.rowIndex !== editRow.rowIndex)
+      );
+    if (dup && !window.confirm(`MVD ${mvd} đã có ở dòng ID ${dup.id || '?'} (${dup.ngayRaw}). Vẫn lưu?`)) return;
+
+    if (editRow) {
+      const raw = editRow.ngayRaw || [...rows].reverse().find((r) => r.ngayRaw)?.ngayRaw || '';
+      const ngayEdit = raw.includes('/') ? formatYmdToDmy(addForm.ngay) : addForm.ngay;
+      setSaving(true);
+      try {
+        const ok = await batchUpdateSheetValues([
+          {
+            range: `${CONFIG.checkNgaySheetName}!B${editRow.rowIndex}:F${editRow.rowIndex}`,
+            values: [[ngayEdit, mvd, mdh, addForm.ten_gian.trim(), addForm.ma_gian.trim()]],
+          },
+        ]);
+        if (!ok) throw new Error('Không ghi được vào Google Sheet');
+        showToast(`Đã lưu dòng ID ${editRow.id || ''}`, 'success');
+        setAddOpen(false);
+        setEditRow(null);
+        loadData();
+      } catch (err) {
+        showToast('Lỗi lưu: ' + err.message, 'error');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     const nextId = rows.reduce((max, r) => Math.max(max, parseInt(r.id, 10) || 0), 0) + 1;
     // Ghi ngày theo đúng định dạng đang dùng trong sheet
@@ -205,8 +317,8 @@ export default function CheckNgayPage() {
   const maGianOptions = useMemo(() => {
     const map = new Map();
     inRange.forEach((r) => {
-      if (!r.ma_gian) return;
-      map.set(r.ma_gian, (map.get(r.ma_gian) || 0) + 1);
+      if (!r.gian) return;
+      map.set(r.gian, (map.get(r.gian) || 0) + 1);
     });
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [inRange]);
@@ -217,10 +329,10 @@ export default function CheckNgayPage() {
   const statusCounts = useMemo(() => {
     let co = 0;
     inRange.forEach((r) => {
-      if (maGianFilter && r.ma_gian !== maGianFilter) return;
+      if (maGianFilter && r.gian !== maGianFilter) return;
       if (statusOf(r) === 'co') co++;
     });
-    const all = maGianFilter ? inRange.filter((r) => r.ma_gian === maGianFilter).length : inRange.length;
+    const all = maGianFilter ? inRange.filter((r) => r.gian === maGianFilter).length : inRange.length;
     return { co, chua: all - co };
   }, [inRange, maGianFilter, statusOf]);
 
@@ -228,10 +340,10 @@ export default function CheckNgayPage() {
     const q = searchTerm.trim().toLowerCase();
     return inRange
       .filter((r) => {
-        if (maGianFilter && r.ma_gian !== maGianFilter) return false;
+        if (maGianFilter && r.gian !== maGianFilter) return false;
         if (statusFilter && statusOf(r) !== statusFilter) return false;
         if (!q) return true;
-        return [r.id, r.mvd, r.mdh, r.ten_gian, r.ma_gian].some((v) => v.toLowerCase().includes(q));
+        return [r.id, r.mvd, r.mdh, r.ten_gian, r.gian].some((v) => v.toLowerCase().includes(q));
       })
       .sort((a, b) => (b.ngay || '').localeCompare(a.ngay || '') || b.rowIndex - a.rowIndex);
   }, [inRange, maGianFilter, searchTerm, statusFilter, statusOf]);
@@ -248,6 +360,15 @@ export default function CheckNgayPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const page = Math.min(currentPage, totalPages);
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const selectedRows = rows.filter((r) => selected.has(r.rowIndex));
+  const allPageSel = pageRows.length > 0 && pageRows.every((r) => selected.has(r.rowIndex));
+  const somePageSel = pageRows.some((r) => selected.has(r.rowIndex));
+  const toggleAllPage = () =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      pageRows.forEach((r) => (allPageSel ? n.delete(r.rowIndex) : n.add(r.rowIndex)));
+      return n;
+    });
 
   const handleExport = () => {
     if (filtered.length === 0) {
@@ -261,11 +382,27 @@ export default function CheckNgayPage() {
       r.mvd,
       r.mdh,
       r.ten_gian,
-      r.ma_gian,
+      r.gian,
       statusOf(r) === 'co' ? 'Có' : 'Chưa thấy',
     ]);
     exportToExcel(`Check_ngay_${fromDate}_${toDate}`, 'CHECK_NGAY', headers, data);
   };
+
+  // Lựa chọn cho bộ lọc tab Thống kê (theo khoảng ngày đang lọc)
+  const tkOptions = useMemo(() => {
+    const inD = (d) => d && (!fromDate || d >= fromDate) && (!toDate || d <= toDate);
+    const gians = new Set();
+    const khos = new Set();
+    hhRows.forEach((r) => {
+      if (!inD(r.ngay)) return;
+      if (r.ma_gian) gians.add(r.ma_gian.toUpperCase());
+      if (r.kho) khos.add(r.kho.toUpperCase());
+    });
+    rows.forEach((r) => {
+      if (inD(r.ngay) && r.gian) gians.add(r.gian);
+    });
+    return { gians: [...gians].sort(), khos: [...khos].sort() };
+  }, [hhRows, rows, fromDate, toDate]);
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0">
@@ -297,7 +434,7 @@ export default function CheckNgayPage() {
           <h2 className="font-bold text-slate-800 text-sm">Check ngày</h2>
         </div>
 
-        {tab === 'list' && (
+        {(
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -306,7 +443,7 @@ export default function CheckNgayPage() {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Tìm ID, MVD trả, MDH trả, tên gian, mã gian..."
+            placeholder={tab === 'thongke' ? 'Tìm MVD, MDH, mã gian, SKU, tên gian...' : 'Tìm ID, MVD trả, MDH trả, tên gian, mã gian...'}
             className="w-full h-8 pl-8 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-200"
           />
         </div>
@@ -345,6 +482,44 @@ export default function CheckNgayPage() {
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {tab === 'thongke' && (
+          <>
+            <select value={tkGian} onChange={(e) => setTkGian(e.target.value)} className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none" title="Lọc mã gian (cả 2 bảng)">
+              <option value="">Tất cả mã gian</option>
+              {tkOptions.gians.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+            <select value={tkKho} onChange={(e) => setTkKho(e.target.value)} className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none" title="Lọc kho (bảng Hàng hoàn)">
+              <option value="">Tất cả kho</option>
+              {tkOptions.khos.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <select value={tkTrangThai} onChange={(e) => setTkTrangThai(e.target.value)} className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none" title="Lọc trạng thái (bảng Hàng hoàn)">
+              <option value="">Tất cả trạng thái</option>
+              <option value="hoan">Hoàn</option>
+              <option value="tra">Trả</option>
+            </select>
+            {(tkGian || tkKho || tkTrangThai) && (
+              <button
+                onClick={() => {
+                  setTkGian('');
+                  setTkKho('');
+                  setTkTrangThai('');
+                }}
+                className="h-8 px-2 text-xs font-bold text-slate-500 hover:text-rose-600"
+              >
+                Bỏ lọc
+              </button>
+            )}
+          </>
+        )}
 
         {tab === 'list' && (
         <>
@@ -392,12 +567,39 @@ export default function CheckNgayPage() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          {tab === 'list' && selectedRows.length > 0 && (
+            <>
+              <button
+                onClick={() => deleteRows(selectedRows)}
+                disabled={loading}
+                className="h-8 px-3 flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold disabled:opacity-60"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Xóa {selectedRows.length} dòng
+              </button>
+              <button
+                onClick={() => setSelected(new Set())}
+                className="h-8 px-2 text-xs font-bold text-slate-500 hover:text-slate-700"
+                title="Bỏ chọn tất cả"
+              >
+                Bỏ chọn
+              </button>
+            </>
+          )}
           <button
             onClick={openAdd}
             className="h-8 px-3 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm mới
+          </button>
+          <button
+            onClick={() => setPasteOpen(true)}
+            title="Dán nhiều dòng copy từ Excel / Google Sheet"
+            className="h-8 px-3 flex items-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-bold"
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            Dán nhiều dòng
           </button>
           <button
             onClick={handleReload}
@@ -417,8 +619,25 @@ export default function CheckNgayPage() {
         </div>
       </div>
 
+      <CheckNgayPasteModal
+        open={pasteOpen}
+        onClose={() => setPasteOpen(false)}
+        rows={rows}
+        defaultDate={toDate || todayStr}
+        onSaved={(d) => {
+          if (d < fromDate || d > toDate) {
+            setFromDate(d);
+            setToDate(d);
+          }
+          loadData();
+        }}
+      />
+      {editHhRow && (
+        <HangHoanQuickEdit row={editHhRow} onClose={() => setEditHhRow(null)} onSaved={loadData} />
+      )}
+
       {tab === 'thongke' ? (
-        <CheckNgayThongKe checkRows={rows} hhRows={hhRows} fromDate={fromDate} toDate={toDate} />
+        <CheckNgayThongKe checkRows={rows} hhRows={hhRows} fromDate={fromDate} toDate={toDate} onEditCheckRow={openEdit} onEditHhRow={setEditHhRow} searchTerm={searchTerm} gianFilter={tkGian} khoFilter={tkKho} trangThaiFilter={tkTrangThai} />
       ) : (
       <>
       {/* Bảng */}
@@ -426,7 +645,17 @@ export default function CheckNgayPage() {
         <table className="w-full text-left border-collapse text-xs">
           <thead className="bg-slate-100 text-slate-700 font-bold uppercase sticky top-0 z-10">
             <tr>
-              <th className="px-3 py-2.5 w-12 text-center">#</th>
+              <th className="pl-3 pr-1 py-2.5 w-8 text-center">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-indigo-600 cursor-pointer align-middle"
+                  checked={allPageSel}
+                  ref={(el) => el && (el.indeterminate = somePageSel && !allPageSel)}
+                  onChange={toggleAllPage}
+                  title="Chọn tất cả dòng trong trang"
+                />
+              </th>
+              <th className="px-2 py-2.5 w-10 text-center">#</th>
               <th className="px-3 py-2.5 whitespace-nowrap">ID</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Ngày</th>
               <th className="px-3 py-2.5 whitespace-nowrap">MVD trả</th>
@@ -434,18 +663,19 @@ export default function CheckNgayPage() {
               <th className="px-3 py-2.5 whitespace-nowrap">Tên gian</th>
               <th className="px-3 py-2.5 whitespace-nowrap text-center">Mã gian</th>
               <th className="px-3 py-2.5 whitespace-nowrap text-center">Trạng thái</th>
+              <th className="px-3 py-2.5 whitespace-nowrap text-center w-16">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-10 text-center text-slate-400">
+                <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
                   Đang tải dữ liệu...
                 </td>
               </tr>
             ) : pageRows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-10 text-center text-slate-400">
+                <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
                   Không có dữ liệu trong khoảng ngày đã chọn
                 </td>
               </tr>
@@ -453,8 +683,21 @@ export default function CheckNgayPage() {
               pageRows.map((r, i) => {
                 const dup = r.mvd && mvdCount.get(r.mvd) > 1;
                 return (
-                  <tr key={r.rowIndex} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 text-center text-slate-400">{(page - 1) * pageSize + i + 1}</td>
+                  <tr
+                    key={r.rowIndex}
+                    onClick={() => openEdit(r)}
+                    title="Bấm để sửa dòng này"
+                    className={`cursor-pointer ${selected.has(r.rowIndex) ? 'bg-indigo-50 hover:bg-indigo-100/70' : 'hover:bg-indigo-50/60'}`}
+                  >
+                    <td className="pl-3 pr-1 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-indigo-600 cursor-pointer align-middle"
+                        checked={selected.has(r.rowIndex)}
+                        onChange={() => toggleSel(r.rowIndex)}
+                      />
+                    </td>
+                    <td className="px-2 py-2 text-center text-slate-400">{(page - 1) * pageSize + i + 1}</td>
                     <td className="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{r.id || '-'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatYmdToDmy(r.ngay) || r.ngayRaw || '-'}</td>
                     <td className="px-3 py-2 font-mono font-bold text-slate-800 whitespace-nowrap">
@@ -470,13 +713,26 @@ export default function CheckNgayPage() {
                     </td>
                     <td className="px-3 py-2 font-mono text-blue-700 whitespace-nowrap">{r.mdh || '-'}</td>
                     <td className="px-3 py-2 text-slate-700">{r.ten_gian || '-'}</td>
-                    <td className="px-3 py-2 text-center font-bold text-slate-800">{r.ma_gian || '-'}</td>
+                    <td className="px-3 py-2 text-center font-bold text-slate-800">{r.gian || '-'}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap">
                       {statusOf(r) === 'co' ? (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Có</span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">Chưa thấy</span>
                       )}
+                    </td>
+                    <td className="px-3 py-1 text-center">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteRows([r]);
+                        }}
+                        disabled={loading}
+                        title="Xóa dòng này"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </td>
                   </tr>
                 );
@@ -499,7 +755,9 @@ export default function CheckNgayPage() {
             className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col"
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-800 text-sm">Thêm dòng Check ngày</h3>
+              <h3 className="font-bold text-slate-800 text-sm">
+                {editRow ? `Sửa dòng Check ngày · ID ${editRow.id || '?'}` : 'Thêm dòng Check ngày'}
+              </h3>
               <button type="button" onClick={() => setAddOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
                 <X className="w-4 h-4" />
               </button>
@@ -565,9 +823,19 @@ export default function CheckNgayPage() {
                   />
                 </label>
               </div>
-              <p className="text-[11px] text-slate-400">ID tự tăng theo số lớn nhất trong sheet.</p>
+              {!editRow && <p className="text-[11px] text-slate-400">ID tự tăng theo số lớn nhất trong sheet.</p>}
             </div>
             <div className="flex items-center gap-2 px-4 py-3 border-t border-slate-100">
+              {editRow && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleDelete}
+                  className="px-3 h-9 flex items-center gap-1 bg-rose-50 border border-rose-200 text-rose-600 rounded-lg text-sm font-bold hover:bg-rose-100 disabled:opacity-60"
+                >
+                  <Trash2 className="w-4 h-4" /> Xóa
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
@@ -575,6 +843,7 @@ export default function CheckNgayPage() {
               >
                 Hủy
               </button>
+              {!editRow && (
               <button
                 type="button"
                 disabled={saving}
@@ -583,13 +852,14 @@ export default function CheckNgayPage() {
               >
                 Thêm &amp; nhập tiếp
               </button>
+              )}
               <button
                 type="submit"
                 disabled={saving}
                 className="flex-1 h-9 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold disabled:opacity-60"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                Thêm mới
+                {editRow ? 'Lưu thay đổi' : 'Thêm mới'}
               </button>
             </div>
           </form>

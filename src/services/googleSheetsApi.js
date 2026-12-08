@@ -469,3 +469,38 @@ export async function deleteSheetRow(sheetName, rowIndex) {
   }
 }
 
+/**
+ * Xóa nhiều dòng (rowIndex tính từ 1) trong 1 lần gọi.
+ * Xóa từ dòng dưới lên để số dòng phía trên không bị lệch.
+ */
+export async function deleteSheetRows(sheetName, rowIndexes) {
+  const list = [...new Set(rowIndexes)].filter((n) => n > 1).sort((a, b) => b - a);
+  if (list.length === 0) return true;
+  try {
+    const token = await getAccessToken();
+    if (!token) return false;
+    clearSheetCache(sheetName);
+    const sheetId = await fetchSheetMeta(sheetName);
+    if (sheetId === null || sheetId === undefined) {
+      throw new Error(`Không tìm thấy sheetId cho ${sheetName}`);
+    }
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.spreadsheetId}:batchUpdate`;
+    const body = {
+      requests: list.map((rowIndex) => ({
+        deleteDimension: {
+          range: { sheetId, dimension: "ROWS", startIndex: rowIndex - 1, endIndex: rowIndex }
+        }
+      }))
+    };
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    return resp.ok;
+  } catch (err) {
+    console.error("Lỗi deleteSheetRows:", err);
+    throw err;
+  }
+}
+
