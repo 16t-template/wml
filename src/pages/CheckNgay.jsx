@@ -4,10 +4,12 @@ import Pagination from '../components/common/Pagination';
 import FooterPortal from '../components/common/FooterPortal';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
-import { fetchSheetData } from '../services/googleSheetsApi';
+import { fetchSheetData, appendSheetData } from '../services/googleSheetsApi';
+import QRScannerModal from '../components/common/QRScannerModal';
+import CheckNgayThongKe from '../components/checkngay/CheckNgayThongKe';
 import { exportToExcel } from '../services/excelExport';
 import { toYMD, parseDmyToYmd, formatYmdToDmy, shiftDate } from '../utils/dateUtils';
-import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck } from 'lucide-react';
+import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck, Plus, X, QrCode, Loader2, List, BarChart3 } from 'lucide-react';
 
 // Sheet CHECK_NGAY: id | ngày | mvd trả | mdh trả | ten gian | mã gian
 const normalizeDate = (val) => toYMD(val) || parseDmyToYmd(val) || '';
@@ -19,6 +21,8 @@ export default function CheckNgayPage() {
 
   const [rows, setRows] = useState([]);
   const [hhMvdSet, setHhMvdSet] = useState(() => new Set());
+  const [hhRows, setHhRows] = useState([]);
+  const [tab, setTab] = useState('list'); // 'list' | 'thongke'
   const [statusFilter, setStatusFilter] = useState(''); // '' | 'co' | 'chua'
   const [loading, setLoading] = useState(false);
   const [fromDate, setFromDate] = useState(todayStr);
@@ -33,7 +37,7 @@ export default function CheckNgayPage() {
     try {
       const [data, hhRows] = await Promise.all([
         fetchSheetData(`${CONFIG.checkNgaySheetName}!A:F`, null, true),
-        fetchSheetData(`${CONFIG.hhbhSheetName}!A:D`, null, true),
+        fetchSheetData(`${CONFIG.hhbhSheetName}!A:W`, null, true),
       ]);
 
       // MVD đã có trong Hàng hoàn (cột C: mvd, cột D: mvd 2)
@@ -45,6 +49,19 @@ export default function CheckNgayPage() {
         });
       });
       setHhMvdSet(mvdSet);
+      // Dữ liệu Hàng hoàn cho trang Thống kê: B ngày nhận, C mvd, D mvd 2, E mã gian, W mã đơn hàng
+      setHhRows(
+        (hhRows || [])
+          .slice(1)
+          .map((r) => ({
+            ngay: normalizeDate(r[1]),
+            mvd: (r[2] ?? '').toString().trim(),
+            mvd_2: (r[3] ?? '').toString().trim(),
+            ma_gian: (r[4] ?? '').toString().trim(),
+            id_dh: (r[22] ?? '').toString().trim(),
+          }))
+          .filter((r) => r.mvd || r.mvd_2)
+      );
 
       if (!data || data.length <= 1) {
         setRows([]);
@@ -90,6 +107,82 @@ export default function CheckNgayPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // ---- Thêm mới dòng vào CHECK_NGAY ----
+  const emptyForm = (ngay = todayStr, tenGian = '', maGian = '') => ({ ngay, mvd: '', mdh: '', ten_gian: tenGian, ma_gian: maGian });
+  const [addOpen, setAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState(emptyForm());
+  const [saving, setSaving] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const mvdInputRef = React.useRef(null);
+
+  // Gợi ý tên gian từ dữ liệu cũ (tên gian -> mã gian)
+  const tenGianOptions = useMemo(() => {
+    const m = new Map();
+    rows.forEach((r) => {
+      if (r.ten_gian && !m.has(r.ten_gian)) m.set(r.ten_gian, r.ma_gian);
+    });
+    return [...m.keys()].sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [rows]);
+
+  const openAdd = () => {
+    setAddForm(emptyForm(toDate || todayStr));
+    setAddOpen(true);
+    setTimeout(() => mvdInputRef.current?.focus(), 100);
+  };
+
+  const setField = (k, v) =>
+    setAddForm((prev) => {
+      const next = { ...prev, [k]: v };
+      // Chọn tên gian dạng "Best Buy (CGV)" thì tự điền mã gian CGV nếu còn trống
+      if (k === 'ten_gian' && !prev.ma_gian) {
+        const known = rows.find((r) => r.ten_gian === v && r.ma_gian && r.ma_gian !== '-');
+        const m = v.match(/\(([A-Za-z0-9]{2,6})\)\s*$/);
+        if (known) next.ma_gian = known.ma_gian;
+        else if (m) next.ma_gian = m[1].toUpperCase();
+      }
+      return next;
+    });
+
+  const handleAddSave = async (keepOpen) => {
+    const mvd = addForm.mvd.trim();
+    const mdh = addForm.mdh.trim();
+    if (!mvd && !mdh) {
+      showToast('Vui lòng nhập MVD trả hoặc MDH trả', 'warning');
+      return;
+    }
+    const dup = mvd && rows.find((r) => r.mvd && r.mvd.toUpperCase() === mvd.toUpperCase());
+    if (dup && !window.confirm(`MVD ${mvd} đã có ở dòng ID ${dup.id || '?'} (${dup.ngayRaw}). Vẫn thêm?`)) return;
+
+    const nextId = rows.reduce((max, r) => Math.max(max, parseInt(r.id, 10) || 0), 0) + 1;
+    // Ghi ngày theo đúng định dạng đang dùng trong sheet
+    const lastRaw = [...rows].reverse().find((r) => r.ngayRaw)?.ngayRaw || '';
+    const ngayOut = lastRaw.includes('/') ? formatYmdToDmy(addForm.ngay) : addForm.ngay;
+
+    setSaving(true);
+    try {
+      const ok = await appendSheetData(`${CONFIG.checkNgaySheetName}!A:A`, [
+        [String(nextId), ngayOut, mvd, mdh, addForm.ten_gian.trim(), addForm.ma_gian.trim()],
+      ]);
+      if (!ok) throw new Error('Không ghi được vào Google Sheet');
+      showToast(`Đã thêm dòng ID ${nextId}`, 'success');
+      if (addForm.ngay < fromDate || addForm.ngay > toDate) {
+        setFromDate(addForm.ngay);
+        setToDate(addForm.ngay);
+      }
+      if (keepOpen) {
+        setAddForm(emptyForm(addForm.ngay, addForm.ten_gian, addForm.ma_gian));
+        setTimeout(() => mvdInputRef.current?.focus(), 50);
+      } else {
+        setAddOpen(false);
+      }
+      loadData();
+    } catch (err) {
+      showToast('Lỗi thêm mới: ' + err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleReload = () => {
     setFromDate(todayStr);
@@ -176,6 +269,25 @@ export default function CheckNgayPage() {
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0">
+      {/* Tab Danh sách / Thống kê */}
+      <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-xs self-start">
+        {[
+          ['list', 'Danh sách', List],
+          ['thongke', 'Thống kê', BarChart3],
+        ].map(([key, label, Icon]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`h-8 px-4 flex items-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+              tab === key ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Bộ lọc */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 mr-1">
@@ -185,6 +297,7 @@ export default function CheckNgayPage() {
           <h2 className="font-bold text-slate-800 text-sm">Check ngày</h2>
         </div>
 
+        {tab === 'list' && (
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -197,6 +310,7 @@ export default function CheckNgayPage() {
             className="w-full h-8 pl-8 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-200"
           />
         </div>
+        )}
 
         <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-0.5">
           <button
@@ -232,6 +346,8 @@ export default function CheckNgayPage() {
           </button>
         </div>
 
+        {tab === 'list' && (
+        <>
         <select
           value={maGianFilter}
           onChange={(e) => {
@@ -272,8 +388,17 @@ export default function CheckNgayPage() {
         <div className="h-8 px-3 flex items-center gap-1 bg-indigo-50 border border-indigo-100 rounded-lg text-xs font-bold text-indigo-700">
           Số dòng: {filtered.length.toLocaleString('vi-VN')}
         </div>
+        </>
+        )}
 
         <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={openAdd}
+            className="h-8 px-3 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Thêm mới
+          </button>
           <button
             onClick={handleReload}
             disabled={loading}
@@ -292,6 +417,10 @@ export default function CheckNgayPage() {
         </div>
       </div>
 
+      {tab === 'thongke' ? (
+        <CheckNgayThongKe checkRows={rows} hhRows={hhRows} fromDate={fromDate} toDate={toDate} />
+      ) : (
+      <>
       {/* Bảng */}
       <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-auto">
         <table className="w-full text-left border-collapse text-xs">
@@ -356,7 +485,128 @@ export default function CheckNgayPage() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/50" onClick={() => !saving && setAddOpen(false)} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddSave(false);
+            }}
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col"
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+              <h3 className="font-bold text-slate-800 text-sm">Thêm dòng Check ngày</h3>
+              <button type="button" onClick={() => setAddOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <label className="block">
+                <span className="block font-bold text-slate-500 mb-1">Ngày</span>
+                <div className="flex items-center h-9 px-1 bg-slate-50 border border-slate-200 rounded-lg">
+                  <DateRangePicker single value={addForm.ngay} onChange={(v) => setField('ngay', v)} />
+                </div>
+              </label>
+              <label className="block">
+                <span className="block font-bold text-slate-500 mb-1">MVD trả</span>
+                <div className="flex gap-2">
+                  <input
+                    ref={mvdInputRef}
+                    value={addForm.mvd}
+                    onChange={(e) => setField('mvd', e.target.value)}
+                    placeholder="Nhập hoặc quét MVD trả..."
+                    className="flex-1 h-9 px-3 border border-slate-300 rounded-lg font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setScanOpen(true)}
+                    className="h-9 px-3 flex items-center gap-1 border border-slate-300 rounded-lg text-slate-700 font-bold hover:bg-slate-50"
+                  >
+                    <QrCode className="w-4 h-4" /> QR
+                  </button>
+                </div>
+              </label>
+              <label className="block">
+                <span className="block font-bold text-slate-500 mb-1">MDH trả</span>
+                <input
+                  value={addForm.mdh}
+                  onChange={(e) => setField('mdh', e.target.value)}
+                  placeholder="Mã đơn hàng trả..."
+                  className="w-full h-9 px-3 border border-slate-300 rounded-lg font-mono outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="block col-span-2">
+                  <span className="block font-bold text-slate-500 mb-1">Tên gian</span>
+                  <input
+                    list="check-ngay-ten-gian"
+                    value={addForm.ten_gian}
+                    onChange={(e) => setField('ten_gian', e.target.value)}
+                    placeholder="VD: Best Buy (CGV)"
+                    className="w-full h-9 px-3 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200"
+                  />
+                  <datalist id="check-ngay-ten-gian">
+                    {tenGianOptions.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="block">
+                  <span className="block font-bold text-slate-500 mb-1">Mã gian</span>
+                  <input
+                    value={addForm.ma_gian}
+                    onChange={(e) => setField('ma_gian', e.target.value.toUpperCase())}
+                    placeholder="CGV"
+                    className="w-full h-9 px-3 border border-slate-300 rounded-lg font-bold uppercase outline-none focus:ring-2 focus:ring-indigo-200"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-400">ID tự tăng theo số lớn nhất trong sheet.</p>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="px-4 h-9 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleAddSave(true)}
+                className="px-3 h-9 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold disabled:opacity-60"
+              >
+                Thêm &amp; nhập tiếp
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 h-9 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold disabled:opacity-60"
+              >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                Thêm mới
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <QRScannerModal
+        isOpen={scanOpen}
+        title="Quét MVD trả"
+        onClose={() => setScanOpen(false)}
+        onScanSuccess={(val) => {
+          setField('mvd', (val || '').trim());
+          setScanOpen(false);
+        }}
+      />
+
+      {tab === 'list' && (
       <FooterPortal>
         <Pagination
           currentPage={page}
@@ -370,6 +620,7 @@ export default function CheckNgayPage() {
           }}
         />
       </FooterPortal>
+      )}
     </div>
   );
 }
