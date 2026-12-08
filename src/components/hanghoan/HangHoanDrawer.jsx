@@ -12,9 +12,11 @@ import {
   History,
   AlertTriangle,
   Loader2,
+  CalendarCheck,
 } from 'lucide-react';
 import { getTodayYmd, shiftDate, formatYmdToDmy, toYMD } from '../../utils/dateUtils';
 import { CONFIG } from '../../config/config';
+import { fetchSheetData } from '../../services/googleSheetsApi';
 import { uploadImage } from '../../services/imageUploadService';
 import CameraCaptureModal from '../common/CameraCaptureModal';
 
@@ -86,6 +88,46 @@ export default function HangHoanDrawer({
   const [relatedEdits, setRelatedEdits] = useState({});
   const [showRelatedMvd, setShowRelatedMvd] = useState(true);
   const autoScanTriggeredRef = useRef(false);
+
+  // Dữ liệu sheet CHECK_NGAY để báo MVD đang nhập "Có" / "Chưa thấy" (giống module Check ngày)
+  const [checkNgayRows, setCheckNgayRows] = useState([]);
+  const [checkNgayLoading, setCheckNgayLoading] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setCheckNgayLoading(true);
+    fetchSheetData(`${CONFIG.checkNgaySheetName}!A:F`)
+      .then((data) => {
+        if (cancelled || !data || data.length <= 1) return;
+        const headers = data[0].map((h) => (h || '').toString().trim().toLowerCase());
+        const col = (names, fb) => {
+          const i = headers.findIndex((h) => names.includes(h));
+          return i >= 0 ? i : fb;
+        };
+        const iNgay = col(['ngày', 'ngay', 'date'], 1);
+        const iMvd = col(['mvd trả', 'mvd tra', 'mvd_tra', 'mvd'], 2);
+        const iMdh = col(['mdh trả', 'mdh tra', 'mdh_tra', 'mdh'], 3);
+        const iTenGian = col(['ten gian', 'tên gian', 'ten_gian'], 4);
+        const iMaGian = col(['mã gian', 'ma gian', 'ma_gian'], 5);
+        const str = (v) => (v ?? '').toString().trim();
+        setCheckNgayRows(
+          data.slice(1).map((r) => ({
+            ngay: str(r[iNgay]),
+            mvd: str(r[iMvd]).toUpperCase(),
+            mdh: str(r[iMdh]).toUpperCase(),
+            ten_gian: str(r[iTenGian]),
+            ma_gian: str(r[iMaGian]),
+          }))
+        );
+      })
+      .catch((err) => console.warn('Không tải được CHECK_NGAY:', err))
+      .finally(() => {
+        if (!cancelled) setCheckNgayLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const relatedMvdItems = useMemo(() => {
     if (mode !== 'edit' || !mvd) return [];
@@ -810,6 +852,15 @@ export default function HangHoanDrawer({
     }
   };
 
+  // So MVD / MVD 2 / MDH đang nhập với cột MVD trả, MDH trả của CHECK_NGAY
+  const checkNgayResult = useMemo(() => {
+    const keys = [mvd, mvd2, mdh].map((v) => (v || '').trim().toUpperCase()).filter((v) => v.length >= 4);
+    if (keys.length === 0) return null;
+    if (checkNgayLoading && checkNgayRows.length === 0) return { loading: true, matches: [] };
+    const matches = checkNgayRows.filter((r) => keys.includes(r.mvd) || (r.mdh && keys.includes(r.mdh)));
+    return { loading: false, matches };
+  }, [mvd, mvd2, mdh, checkNgayRows, checkNgayLoading]);
+
   const handleSubmit = async (e, { reopen = false } = {}) => {
     e?.preventDefault?.();
     if (uploadingSlots[1] || uploadingSlots[2] || uploadingSlots[3]) {
@@ -1521,6 +1572,33 @@ export default function HangHoanDrawer({
 
 
             
+            {/* Đối chiếu với module Check ngày */}
+            {checkNgayResult && (
+              <div className="col-span-2">
+                {checkNgayResult.loading ? (
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] text-slate-500">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang kiểm tra Check ngày...
+                  </div>
+                ) : checkNgayResult.matches.length > 0 ? (
+                  <div className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[11px] text-emerald-800">
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <CalendarCheck className="w-3.5 h-3.5" /> Check ngày: Có
+                    </div>
+                    {checkNgayResult.matches.slice(0, 3).map((m, i) => (
+                      <div key={i} className="mt-0.5 truncate">
+                        {m.ngay || '-'} · {m.ten_gian || '-'}
+                        {m.ma_gian ? ` (${m.ma_gian})` : ''}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-600">
+                    <CalendarCheck className="w-3.5 h-3.5" /> Check ngày: Chưa thấy
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 3 Real Photos Upload */}
             <div className="col-span-2 space-y-2 pt-1">
               <div className="flex items-center justify-between">
