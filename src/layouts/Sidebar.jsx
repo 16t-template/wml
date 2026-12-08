@@ -21,6 +21,7 @@ import {
   Settings,
   Sparkles,
   ShoppingBag,
+  CalendarCheck,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -49,6 +50,7 @@ export default function Sidebar({
         { id: 'sanpham', label: 'Sản phẩm PM', icon: Package },
         { id: 'hang_hoan', label: 'Hàng hoàn', icon: RotateCcw },
         { id: 'hh_shop_dien', label: 'HH Shop điền', icon: ShoppingBag },
+        { id: 'check_ngay', label: 'Check ngày', icon: CalendarCheck },
         { id: 'ban_don', label: 'Bắn đơn', icon: QrCode },
         { id: 'donhang_tong', label: 'Đơn hàng', icon: Layers },
         { id: 'dhct', label: 'Đơn hàng CT', icon: FileText },

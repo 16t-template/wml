@@ -39,7 +39,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}']
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Bundle chính đã vượt 2 MiB mặc định; nâng lên để vẫn được lưu offline
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       }
     })
   ],

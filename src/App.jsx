@@ -25,6 +25,7 @@ import BaoCaoPage from './pages/BaoCao';
 import BaoCaoTongPage from './pages/BaoCaoTong';
 import BCHangHoanPage from './pages/BCHangHoan';
 import HHShopDienPage from './pages/HHShopDien';
+import CheckNgayPage from './pages/CheckNgay';
 import { fetchSheetData } from './services/googleSheetsApi';
 import { fetchAppSettingsFromSheet } from './services/appSettingsService';
 import { CONFIG } from './config/config';
@@ -114,6 +115,12 @@ export const MODULE_ROUTES = {
     aliases: ['/hh-shop-dien', '/hh_shop_dien', 'hh_shop_dien', 'hh-shop-dien'],
     category: 'Quản lý kho',
     label: 'HH Shop điền',
+  },
+  check_ngay: {
+    path: '/check-ngay',
+    aliases: ['/check-ngay', '/check_ngay', '/checkngay', 'check_ngay', 'checkngay'],
+    category: 'Quản lý kho',
+    label: 'Check ngày',
   },
 };
 
@@ -244,6 +251,8 @@ function MainApp() {
         return <BCHangHoanPage />;
       case 'hh_shop_dien':
         return <HHShopDienPage />;
+      case 'check_ngay':
+        return <CheckNgayPage />;
       default:
         return <HomePage onNavigate={setActiveModule} />;
     }

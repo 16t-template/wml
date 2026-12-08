@@ -21,6 +21,7 @@ import {
   TrendingUp,
   Clock,
   Zap,
+  CalendarCheck,
 } from 'lucide-react';
 import QRScannerModal from '../components/common/QRScannerModal';
 
@@ -67,6 +68,14 @@ export default function HomePage({ onSelectModule, onNavigate }) {
         desc: 'Dữ liệu hàng hoàn do các shop tự điền và gửi về kho',
         icon: ShoppingBag,
         color: 'from-indigo-600 to-blue-700',
+        category: 'kho',
+      },
+      {
+        id: 'check_ngay',
+        title: 'Check ngày',
+        desc: 'Tra cứu MVD trả, MDH trả theo ngày, tên gian và mã gian từ sheet CHECK_NGAY',
+        icon: CalendarCheck,
+        color: 'from-sky-600 to-indigo-600',
         category: 'kho',
       },
       {
