@@ -30,6 +30,7 @@ export default function HangHoanPage() {
   const [udctData, setUdctData] = useState([]);
   const [hhShopDienData, setHhShopDienData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [checkNgaySet, setCheckNgaySet] = useState(null);
 
   // Filters
   const todayStr = toYMD(new Date());
@@ -73,6 +74,28 @@ export default function HangHoanPage() {
   // Load All Required Data (HH_BH, DS_SP, UD_CT)
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
+    // Tải song song sheet CHECK_NGAY để hiện cột "Check ngày" (Có / Chưa thấy)
+    fetchSheetData(`${CONFIG.checkNgaySheetName}!A:F`, null, true)
+      .then((ckRows) => {
+        const set = new Set();
+        if (ckRows && ckRows.length > 1) {
+          const headers = ckRows[0].map((h) => (h || '').toString().trim().toLowerCase());
+          const col = (names, fb) => {
+            const i = headers.findIndex((h) => names.includes(h));
+            return i >= 0 ? i : fb;
+          };
+          const iMvd = col(['mvd trả', 'mvd tra', 'mvd_tra', 'mvd'], 2);
+          const iMdh = col(['mdh trả', 'mdh tra', 'mdh_tra', 'mdh'], 3);
+          ckRows.slice(1).forEach((r) => {
+            [r[iMvd], r[iMdh]].forEach((v) => {
+              const k = (v ?? '').toString().trim().toUpperCase();
+              if (k) set.add(k);
+            });
+          });
+        }
+        setCheckNgaySet(set);
+      })
+      .catch((err) => console.warn('Không tải được CHECK_NGAY:', err));
     try {
       // 1. Load Hang Hoan
       const rows = await fetchSheetData(`${CONFIG.hhbhSheetName}!A:Z`, null, true);
@@ -879,6 +902,7 @@ export default function HangHoanPage() {
           <HangHoanCardList
             data={filteredData}
             skuTongMap={skuTongMap}
+            checkNgaySet={checkNgaySet}
             selectedIds={selectedIds}
             setSelectedIds={setSelectedIds}
             onOpenDetail={handleOpenDetail}
@@ -889,6 +913,7 @@ export default function HangHoanPage() {
           <HangHoanTable
             data={filteredData}
             skuTongMap={skuTongMap}
+            checkNgaySet={checkNgaySet}
             selectedIds={selectedIds}
             setSelectedIds={setSelectedIds}
             onOpenDetail={handleOpenDetail}

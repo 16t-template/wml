@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { getCheckNgayStatus } from '../../utils/checkNgay';
 import { Copy, Check } from 'lucide-react';
 import { formatYmdToDmy } from '../../utils/dateUtils';
 import { formatNumber } from '../../utils/formatters';
@@ -12,6 +13,7 @@ export default function HangHoanTable({
   items,
   data,
   skuTongMap,
+  checkNgaySet = null,
   selectedIds = [],
   setSelectedIds = () => {},
   onOpenDetail = () => {},
@@ -119,6 +121,7 @@ export default function HangHoanTable({
               <ResizableTh moduleId="hang_hoan" columnKey="kho" defaultWidth={80} align="center">Kho</ResizableTh>
               <ResizableTh moduleId="hang_hoan" columnKey="tinh_trang" defaultWidth={100} align="center">Tình trạng</ResizableTh>
               <ResizableTh moduleId="hang_hoan" columnKey="trang_thai" defaultWidth={100} align="center">Trạng thái</ResizableTh>
+              <ResizableTh moduleId="hang_hoan" columnKey="check_ngay" defaultWidth={100} align="center">Check ngày</ResizableTh>
               <ResizableTh moduleId="hang_hoan" columnKey="sku_tong" defaultWidth={150} align="left">SKU tổng</ResizableTh>
               <ResizableTh moduleId="hang_hoan" columnKey="anh" defaultWidth={70} align="center">Ảnh</ResizableTh>
             </tr>
@@ -256,6 +259,20 @@ export default function HangHoanTable({
                     ) : (
                       <span className="text-slate-400">-</span>
                     )}
+                  </td>
+                  <td
+                    className="px-3 py-2 text-center whitespace-nowrap overflow-hidden text-ellipsis"
+                    style={colStyle('check_ngay', 100)}
+                  >
+                    {(() => {
+                      const st = getCheckNgayStatus(item, checkNgaySet);
+                      if (!st) return <span className="text-slate-300">...</span>;
+                      return st === 'co' ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold border inline-block bg-emerald-50 text-emerald-700 border-emerald-200">Có</span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold border inline-block bg-rose-50 text-rose-600 border-rose-200">Chưa thấy</span>
+                      );
+                    })()}
                   </td>
                   <td
                     className="px-3 py-2 text-left truncate text-slate-600 overflow-hidden text-ellipsis"

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getCheckNgayStatus } from '../../utils/checkNgay';
 import { Copy, Check } from 'lucide-react';
 import { formatYmdToDmy } from '../../utils/dateUtils';
 import { formatNumber } from '../../utils/formatters';
@@ -12,6 +13,7 @@ export default function HangHoanCardList({
   setSelectedIds = () => {},
   onOpenDetail = () => {},
   onOpenImagePreview = () => {},
+  checkNgaySet = null,
 }) {
   const list = data || items || [];
   const [displayLimit, setDisplayLimit] = useState(50);
@@ -206,6 +208,21 @@ export default function HangHoanCardList({
                   >
                     {item.tinh_trang || 'Chưa ghi nhận'}
                   </span>
+                  {(() => {
+                    const st = getCheckNgayStatus(item, checkNgaySet);
+                    if (!st) return null;
+                    return (
+                      <span
+                        className={`ml-2 px-1.5 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                          st === 'co'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-rose-50 text-rose-600 border-rose-200'
+                        }`}
+                      >
+                        Check ngày: {st === 'co' ? 'Có' : 'Chưa thấy'}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
 

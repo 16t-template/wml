@@ -79,6 +79,7 @@ export const MODULE_COLUMNS_CONFIG = {
       { key: 'kho', label: 'Kho', defaultWidth: 80, minWidth: 50, align: 'center' },
       { key: 'tinh_trang', label: 'Tình trạng', defaultWidth: 100, minWidth: 60, align: 'center' },
       { key: 'trang_thai', label: 'Trạng thái', defaultWidth: 100, minWidth: 60, align: 'center' },
+      { key: 'check_ngay', label: 'Check ngày', defaultWidth: 100, minWidth: 60, align: 'center' },
       { key: 'sku_tong', label: 'SKU tổng', defaultWidth: 150, minWidth: 80, align: 'left' },
       { key: 'anh', label: 'Ảnh', defaultWidth: 70, minWidth: 50, align: 'center' },
     ],
