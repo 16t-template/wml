@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import SearchSelect from '../common/SearchSelect';
 import {
   Table as TableIcon,
   LayoutGrid,
@@ -18,6 +19,8 @@ import {
 import { toYMD, shiftDate } from '../../utils/dateUtils';
 import DateRangePicker from '../common/DateRangePicker';
 
+import ClearFiltersButton from '../common/ClearFiltersButton';
+
 export default function HangHoanFilter(props) {
   const {
     // New unified props
@@ -29,6 +32,7 @@ export default function HangHoanFilter(props) {
     selectedCount = 0,
     onDeleteSelected = () => {},
     onReload,
+    onClearFilters,
     onOpenCreate,
     onStartScanMvd,
     onScanFilterQr,
@@ -205,6 +209,14 @@ export default function HangHoanFilter(props) {
   // Check if any advanced filters are active to highlight the filter button
   const hasAdvancedFilters = currentKho !== '' || currentTrangThai !== '' || currentMaGian !== '';
 
+  // Bỏ lọc: về mặc định như lúc mới mở (hôm nay, không lọc kho / trạng thái / gian / tìm kiếm)
+  const handleClearFilters =
+    onClearFilters ||
+    (setFilters
+      ? () => setFilters((prev) => ({ ...prev, from: todayStr, to: todayStr, kho: '', maGian: '', trangThai: '', search: '' }))
+      : null);
+  const filtersActive = hasAdvancedFilters || !!currentSearch || currentFrom !== todayStr || currentTo !== todayStr;
+
   return (
     <div className="p-2.5 sm:p-3 border-b border-slate-200 bg-white rounded-2xl shadow-xs relative">
       {/* Main Toolbar */}
@@ -256,6 +268,8 @@ export default function HangHoanFilter(props) {
         >
           <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
+
+        {handleClearFilters && <ClearFiltersButton onClick={handleClearFilters} active={filtersActive} />}
 
         {/* 4. Ngày (Single Stepper) */}
         <div className="flex items-center shrink-0">
@@ -450,14 +464,12 @@ export default function HangHoanFilter(props) {
              {/* Chọn Gian hàng */}
              <div>
                <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Gian hàng</label>
-               <select 
-                 value={currentMaGian} 
-                 onChange={(e) => updateMaGian(e.target.value)} 
-                 className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-blue-500/20 outline-none cursor-pointer"
-               >
-                 <option value="">-- Tất cả gian hàng --</option>
-                 {stores.map(g => <option key={g} value={g}>{g}</option>)}
-               </select>
+               <SearchSelect
+                 value={currentMaGian}
+                 onChange={updateMaGian}
+                 options={stores}
+                 placeholder="-- Tất cả gian hàng --"
+               />
              </div>
            </div>
 

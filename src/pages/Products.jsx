@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -38,6 +39,14 @@ export default function SanPhamPage() {
   // Prefix filters: 1-char or 2-char
   const [selectedPrefix1, setSelectedPrefix1] = useState('');
   const [selectedPrefix2, setSelectedPrefix2] = useState('');
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSelectedPrefix1('');
+    setSelectedPrefix2('');
+    setCurrentPage(1);
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -288,6 +297,7 @@ export default function SanPhamPage() {
               <span>Xuất Excel</span>
             </button>
 
+            <ClearFiltersButton onClick={clearFilters} active={!!searchTerm || !!selectedPrefix1 || !!selectedPrefix2} />
             <button
               onClick={loadData}
               disabled={loading}

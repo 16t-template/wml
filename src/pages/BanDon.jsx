@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -120,6 +121,13 @@ export default function BanDonPage() {
       if (!isSilent) setLoading(false);
     }
   }, [showToast]);
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setDateFilter(todayStr);
+    setKhungFilter('');
+    setSearchTerm('');
+  };
 
   useEffect(() => {
     loadData();
@@ -357,6 +365,7 @@ export default function BanDonPage() {
             >
               <QrCode className="w-4 h-4 text-slate-700" />
             </button>
+            <ClearFiltersButton onClick={clearFilters} active={dateFilter !== todayStr || !!khungFilter || !!searchTerm} />
             <button
               onClick={loadData}
               disabled={loading}

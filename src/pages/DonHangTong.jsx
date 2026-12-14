@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -100,6 +101,16 @@ export default function DonHangTongPage() {
       setFromDate(from);
       setToDate(to);
     }
+    setCurrentPage(1);
+  };
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    const today = getTodayYmd();
+    setFromDate(today);
+    setToDate(today);
+    setNccFilter('');
+    setSearchTerm('');
     setCurrentPage(1);
   };
 
@@ -343,6 +354,10 @@ export default function DonHangTongPage() {
               <span>Xuất Excel</span>
             </button>
 
+            <ClearFiltersButton
+              onClick={clearFilters}
+              active={fromDate !== getTodayYmd() || toDate !== getTodayYmd() || !!nccFilter || !!searchTerm}
+            />
             <button
               onClick={handleReload}
               disabled={loading}

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import SearchSelect from '../components/common/SearchSelect';
 import DateRangePicker from '../components/common/DateRangePicker';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import Pagination from '../components/common/Pagination';
 import FooterPortal from '../components/common/FooterPortal';
 import { useToast } from '../context/ToastContext';
@@ -296,6 +298,21 @@ Không hoàn tác được.`;
     }
   };
 
+  // Bỏ lọc: về mặc định như lúc mới mở (hôm nay, không lọc gì)
+  const filtersActive =
+    fromDate !== todayStr || toDate !== todayStr || !!maGianFilter || !!searchTerm || !!statusFilter || !!tkGian || !!tkKho || !!tkTrangThai;
+  const clearFilters = () => {
+    setFromDate(todayStr);
+    setToDate(todayStr);
+    setMaGianFilter('');
+    setSearchTerm('');
+    setStatusFilter('');
+    setTkGian('');
+    setTkKho('');
+    setTkTrangThai('');
+    setCurrentPage(1);
+  };
+
   const handleReload = () => {
     setFromDate(todayStr);
     setToDate(todayStr);
@@ -485,14 +502,14 @@ Không hoàn tác được.`;
 
         {tab === 'thongke' && (
           <>
-            <select value={tkGian} onChange={(e) => setTkGian(e.target.value)} className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none" title="Lọc mã gian (cả 2 bảng)">
-              <option value="">Tất cả mã gian</option>
-              {tkOptions.gians.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+            <SearchSelect
+              value={tkGian}
+              onChange={setTkGian}
+              options={tkOptions.gians}
+              placeholder="Tất cả mã gian"
+              className="w-36"
+              title="Lọc mã gian (cả 2 bảng)"
+            />
             <select value={tkKho} onChange={(e) => setTkKho(e.target.value)} className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none" title="Lọc kho (bảng Hàng hoàn)">
               <option value="">Tất cả kho</option>
               {tkOptions.khos.map((k) => (
@@ -506,38 +523,21 @@ Không hoàn tác được.`;
               <option value="hoan">Hoàn</option>
               <option value="tra">Trả</option>
             </select>
-            {(tkGian || tkKho || tkTrangThai) && (
-              <button
-                onClick={() => {
-                  setTkGian('');
-                  setTkKho('');
-                  setTkTrangThai('');
-                }}
-                className="h-8 px-2 text-xs font-bold text-slate-500 hover:text-rose-600"
-              >
-                Bỏ lọc
-              </button>
-            )}
           </>
         )}
 
         {tab === 'list' && (
         <>
-        <select
+        <SearchSelect
           value={maGianFilter}
-          onChange={(e) => {
-            setMaGianFilter(e.target.value);
+          onChange={(v) => {
+            setMaGianFilter(v);
             setCurrentPage(1);
           }}
-          className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none"
-        >
-          <option value="">Tất cả mã gian</option>
-          {maGianOptions.map(([mg, n]) => (
-            <option key={mg} value={mg}>
-              {mg} ({n})
-            </option>
-          ))}
-        </select>
+          options={maGianOptions.map(([mg, n]) => ({ value: mg, label: `${mg} (${n})` }))}
+          placeholder="Tất cả mã gian"
+          className="w-36"
+        />
 
         <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg text-xs font-bold">
           {[
@@ -565,6 +565,8 @@ Không hoàn tác được.`;
         </div>
         </>
         )}
+
+        <ClearFiltersButton onClick={clearFilters} active={filtersActive} />
 
         <div className="ml-auto flex items-center gap-2">
           {tab === 'list' && selectedRows.length > 0 && (

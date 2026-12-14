@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
@@ -136,6 +137,13 @@ export default function BaoCaoTongPage() {
       setFromDate(from);
       setToDate(to);
     }
+  };
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setFromDate(todayStr);
+    setToDate(todayStr);
+    setIdSpSearch('');
   };
 
   // Reload handler resetting date to today
@@ -414,6 +422,7 @@ export default function BaoCaoTongPage() {
               <Download className="w-4 h-4" />
               <span>Xuất Excel</span>
             </button>
+            <ClearFiltersButton onClick={clearFilters} active={fromDate !== todayStr || toDate !== todayStr || !!idSpSearch} />
             <button
               onClick={handleReload}
               disabled={loading}

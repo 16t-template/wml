@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -95,6 +96,15 @@ export default function DonChiTietPage() {
     setSearchTerm('');
     setCurrentPage(1);
     loadData();
+  };
+
+  const handleClearFilters = () => {
+    const today = getTodayYmd();
+    setFromDate(today);
+    setToDate(today);
+    setNccFilter('');
+    setSearchTerm('');
+    setCurrentPage(1);
   };
 
   const loadData = useCallback(async (isSilent = false) => {
@@ -341,6 +351,10 @@ export default function DonChiTietPage() {
               setCurrentPage(1);
             }}
             triggerClassName="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-white"
+          />
+          <ClearFiltersButton
+            onClick={handleClearFilters}
+            active={fromDate !== getTodayYmd() || toDate !== getTodayYmd() || !!nccFilter || !!searchTerm}
           />
           {/* Quick Date Presets */}
           <div className="!hidden flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-bold">

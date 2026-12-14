@@ -428,6 +428,19 @@ export default function HangHoanDrawer({
       }
     }
 
+    // Không có ở UD_CT và HH Shop điền -> tìm MVD trong CHECK_NGAY (cột MVD trả).
+    // Có thì CHỈ điền Mã gian (cột Mã gian, trống thì lấy mã trong ngoặc của Tên gian).
+    if (!match && mvd && checkNgayRows.length > 0) {
+      const cleanMvd = mvd.replace(/[\r\n\t]/g, '').trim().toUpperCase();
+      const ck = [...checkNgayRows].reverse().find((r) => r.mvd === cleanMvd);
+      if (ck) {
+        const mg = (ck.ma_gian || '').trim().toUpperCase();
+        const fromTen = (ck.ten_gian || '').match(/\(([A-Za-z0-9]{2,6})\)\s*$/);
+        const gian = mg && mg !== '-' ? mg : fromTen ? fromTen[1].toUpperCase() : '';
+        if (gian && !maGian) setMaGian(gian);
+      }
+    }
+
     if (match) {
       if (match.ma_gian) setMaGian(match.ma_gian);
       if (field !== 'mdh' && match.mdh) setMdh(match.mdh);
@@ -450,7 +463,7 @@ export default function HangHoanDrawer({
       if (!tenSp && finalTenSp) setTenSp(finalTenSp);
       if (slg === 1 && (match.slg_xuat || match.so_luong)) setSlg(parseFloat(match.slg_xuat || match.so_luong) || 1);
     }
-  }, [udctData, hhShopDienData, isOpen, mvd, mvd2, mdh, mode]);
+  }, [udctData, hhShopDienData, checkNgayRows, isOpen, mvd, mvd2, mdh, mode]);
 
   useEffect(() => {
     if (!skuCt) {

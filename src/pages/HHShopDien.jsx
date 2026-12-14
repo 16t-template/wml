@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import SearchSelect from '../components/common/SearchSelect';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -138,6 +140,15 @@ export default function HHShopDienPage() {
   const headerFixedRef = useRef(false);
 
   // 1. Tải toàn bộ dữ liệu (HH_SHOP_DIEN, HH_BH, UD_CT)
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setFromDate('');
+    setToDate('');
+    setMaGianFilter('');
+    setDoiSoatFilter('ALL');
+    setSearchTerm('');
+  };
+
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     try {
@@ -1479,6 +1490,10 @@ export default function HHShopDienPage() {
               <span>Xuất Excel</span>
             </button>
 
+            <ClearFiltersButton
+              onClick={clearFilters}
+              active={!!fromDate || !!toDate || !!maGianFilter || doiSoatFilter !== 'ALL' || !!searchTerm}
+            />
             <button
               onClick={() => loadData()}
               disabled={loading}
@@ -1518,18 +1533,14 @@ export default function HHShopDienPage() {
           </select>
 
           {/* Lọc Gian hàng */}
-          <select
+          <SearchSelect
             value={maGianFilter}
-            onChange={(e) => setMaGianFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
-          >
-            <option value="">Tất cả Gian hàng</option>
-            {maGianList.map((g) => (
-              <option key={g} value={g}>
-                Gian: {g}
-              </option>
-            ))}
-          </select>
+            onChange={setMaGianFilter}
+            options={maGianList}
+            placeholder="Tất cả Gian hàng"
+            className="w-44"
+            inputClassName="rounded-xl"
+          />
 
           {/* Tìm kiếm đa năng */}
           <div className="relative">

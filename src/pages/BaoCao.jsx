@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import SearchSelect from '../components/common/SearchSelect';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
@@ -207,6 +209,16 @@ export default function BaoCaoPage() {
       setFromDate(from);
       setToDate(to);
     }
+  };
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setFromDate(todayStr);
+    setToDate(todayStr);
+    setMaGianFilter('');
+    setTrangThaiFilter('');
+    setSkuFilter('');
+    setCurrentPage(1);
   };
 
   // Reload handler resetting date to today
@@ -1056,6 +1068,10 @@ export default function BaoCaoPage() {
               <span>Xuất Excel</span>
             </button>
 
+            <ClearFiltersButton
+              onClick={clearFilters}
+              active={fromDate !== todayStr || toDate !== todayStr || !!maGianFilter || !!trangThaiFilter || !!skuFilter}
+            />
             <button
               onClick={handleReload}
               disabled={loading}
@@ -1135,18 +1151,13 @@ export default function BaoCaoPage() {
             </button>
           </div>
 
-          <select
+          <SearchSelect
             value={maGianFilter}
-            onChange={(e) => setMaGianFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none"
-          >
-            <option value="">Tất cả Gian hàng</option>
-            {maGianList.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+            onChange={setMaGianFilter}
+            options={maGianList}
+            placeholder="Tất cả Gian hàng"
+            className="w-40"
+          />
 
           <select
             value={trangThaiFilter}

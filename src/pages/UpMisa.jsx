@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
@@ -30,6 +31,13 @@ export default function UpMisaPage() {
   const [dateFilter, setDateFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setDateFilter('');
+    setSearchTerm('');
+    setCurrentPage(1);
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -220,6 +228,7 @@ export default function UpMisaPage() {
               <span>Xuất Excel MISA</span>
             </button>
 
+            <ClearFiltersButton onClick={clearFilters} active={!!dateFilter || !!searchTerm} />
             <button
               onClick={loadData}
               disabled={loading}

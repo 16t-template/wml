@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
 import ResizableTh from '../components/common/ResizableTh';
@@ -49,6 +50,14 @@ export default function InventoryPage() {
 
   // Inline editing state
   const [editingCell, setEditingCell] = useState(null); // { rowIndex, colKey, val }
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSortCol('ton_cuoi');
+    setSortDir('desc');
+    setCurrentPage(1);
+  };
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -380,6 +389,7 @@ export default function InventoryPage() {
               <span>Xuất Excel</span>
             </button>
 
+            <ClearFiltersButton onClick={clearFilters} active={!!searchTerm || sortCol !== 'ton_cuoi' || sortDir !== 'desc'} />
             <button
               onClick={loadData}
               disabled={loading}

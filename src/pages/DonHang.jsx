@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import SearchSelect from '../components/common/SearchSelect';
+import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -261,6 +263,25 @@ export default function DonHangPage() {
     }
     setCurrentPage(1);
   };
+
+  // Bỏ lọc: về mặc định như lúc mới mở
+  const clearFilters = () => {
+    const today = getTodayYmd();
+    setFromDate(today);
+    setToDate(today);
+    setSanFilter('');
+    setKhungHFilter('');
+    setMaGianFilter('');
+    setIdSpFilter('');
+    setIdSpCtFilter('');
+    setSelectedStatuses(new Set());
+    setActiveTab('all');
+    setSearchTerm('');
+    setCurrentPage(1);
+  };
+  const filtersActive =
+    fromDate !== getTodayYmd() || toDate !== getTodayYmd() || !!sanFilter || !!khungHFilter || !!maGianFilter ||
+    !!idSpFilter || !!idSpCtFilter || selectedStatuses.size > 0 || activeTab !== 'all' || !!searchTerm;
 
   // Reload handler that resets date to today
   const handleReload = () => {
@@ -1118,21 +1139,16 @@ export default function DonHangPage() {
             </div>
 
             {/* Ma Gian Select */}
-            <select
+            <SearchSelect
               value={maGianFilter}
-              onChange={(e) => {
-                setMaGianFilter(e.target.value);
+              onChange={(v) => {
+                setMaGianFilter(v);
                 setCurrentPage(1);
               }}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Tất cả Gian hàng</option>
-              {maGianList.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              options={maGianList}
+              placeholder="Tất cả Gian hàng"
+              className="w-40"
+            />
 
             {/* ID SP Input */}
             <input
@@ -1173,35 +1189,16 @@ export default function DonHangPage() {
 
           {/* Badges: Dòng & MVD + View Mode Toggle */}
           <div className="flex items-center gap-2">
-            {/* View Mode Toggle: Card vs Table */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViewModeAndSave('card')}
-                className={`p-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1 ${
-                  viewMode === 'card'
-                    ? 'bg-white text-blue-600 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="Chế độ Thẻ (Tối ưu điện thoại)"
-              >
-                <LayoutGrid className="w-4 h-4" />
-                <span className="hidden sm:inline">Thẻ</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewModeAndSave('table')}
-                className={`p-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1 ${
-                  viewMode === 'table'
-                    ? 'bg-white text-blue-600 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="Chế độ Bảng"
-              >
-                <TableProperties className="w-4 h-4" />
-                <span className="hidden sm:inline">Bảng</span>
-              </button>
-            </div>
+            {/* Chế độ xem: 1 nút, bấm để đổi qua lại Bảng <-> Thẻ */}
+            <button
+              type="button"
+              onClick={() => setViewModeAndSave(viewMode === 'card' ? 'table' : 'card')}
+              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-blue-600 text-xs font-bold transition-colors flex items-center gap-1"
+              title={viewMode === 'card' ? 'Đang xem dạng Thẻ - bấm để chuyển sang Bảng' : 'Đang xem dạng Bảng - bấm để chuyển sang Thẻ'}
+            >
+              {viewMode === 'card' ? <LayoutGrid className="w-4 h-4" /> : <TableProperties className="w-4 h-4" />}
+              <span className="hidden sm:inline">{viewMode === 'card' ? 'Thẻ' : 'Bảng'}</span>
+            </button>
 
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-2xs">
               <span className="text-[11px] text-slate-500 font-semibold">Dòng</span>
@@ -1211,6 +1208,7 @@ export default function DonHangPage() {
               <span className="text-[11px] text-slate-500 font-semibold">MVD</span>
               <span className="text-xs font-bold text-emerald-600">{uniqueMvdCount.toLocaleString('vi-VN')}</span>
             </div>
+            <ClearFiltersButton onClick={clearFilters} active={filtersActive} />
             <button
               onClick={handleReload}
               disabled={loading}
@@ -1237,8 +1235,10 @@ export default function DonHangPage() {
             >
               Tất cả Sàn
             </button>
-            {sanList.map((s) => {
-              const count = baseForCounts.filter((i) => normalizeSanLabel(i.san) === s).length;
+            {sanList
+              .map((s) => ({ s, count: baseForCounts.filter((i) => normalizeSanLabel(i.san) === s).length }))
+              .sort((a, b) => b.count - a.count) // sàn nhiều đơn lên đầu
+              .map(({ s, count }) => {
               return (
                 <button
                   key={s}
@@ -1449,53 +1449,69 @@ export default function DonHangPage() {
             <span>UP GIÁ</span>
           </button>
 
-          <button
-            onClick={handleBatchRefreshRows}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>CẬP NHẬT DÒNG</span>
-          </button>
+          {/* Các nút thao tác theo dòng: chỉ hiện khi đã tích chọn dòng */}
+          {selectedRowIndices.size > 0 && (
+            <>
+              <span className="pl-2.5 pr-1 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold flex items-center gap-1">
+                Đã chọn {selectedRowIndices.size}
+                <button
+                  type="button"
+                  onClick={() => setSelectedRowIndices(new Set())}
+                  className="p-0.5 rounded hover:bg-indigo-100"
+                  title="Bỏ chọn tất cả"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            <button
+              onClick={handleBatchRefreshRows}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>CẬP NHẬT DÒNG</span>
+            </button>
 
-          <button
-            onClick={() => handleBatchUpdateStatus('1 THAY THẾ')}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>1 THAY THẾ</span>
-          </button>
+            <button
+              onClick={() => handleBatchUpdateStatus('1 THAY THẾ')}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>1 THAY THẾ</span>
+            </button>
 
-          <button
-            onClick={() => handleBatchUpdateStatus('2 HỦY')}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>HỦY</span>
-          </button>
+            <button
+              onClick={() => handleBatchUpdateStatus('2 HỦY')}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>HỦY</span>
+            </button>
 
-          <button
-            onClick={() => handleBatchUpdateStatus('3 HÊT HÀNG')}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>HẾT HÀNG</span>
-          </button>
+            <button
+              onClick={() => handleBatchUpdateStatus('3 HÊT HÀNG')}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>HẾT HÀNG</span>
+            </button>
 
-          <button
-            onClick={() => handleBatchUpdateStatus('4 MAI GỌI')}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>MAI GỌI</span>
-          </button>
+            <button
+              onClick={() => handleBatchUpdateStatus('4 MAI GỌI')}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>MAI GỌI</span>
+            </button>
 
-          <button
-            onClick={() => handleBatchUpdateStatus('')}
-            disabled={selectedRowIndices.size === 0 || actionLoading}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
-          >
-            <span>BỎ TRẠNG THÁI</span>
-          </button>
+            <button
+              onClick={() => handleBatchUpdateStatus('')}
+              disabled={actionLoading}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center gap-1 shadow-2xs disabled:opacity-40"
+            >
+              <span>BỎ TRẠNG THÁI</span>
+            </button>
+            </>
+          )}
 
           {/* Upload Excel Button */}
           <label className="cursor-pointer">
