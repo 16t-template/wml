@@ -219,8 +219,11 @@ export default function HangHoanDrawer({
   const [maGianSkuCtSuggestions, setMaGianSkuCtSuggestions] = useState([]);
 
   const uniqueMaGianList = React.useMemo(() => {
-    return [...new Set(udctData.map(i => (i.ma_gian || '').trim()).filter(Boolean))].sort();
-  }, [udctData]);
+    return [...new Set([
+      ...udctData.map(i => (i.ma_gian || '').trim()),
+      ...checkNgayRows.map(i => (i.ma_gian || '').trim()),
+    ].filter(Boolean))].sort();
+  }, [udctData, checkNgayRows]);
 
   // Hàm tìm kiếm gợi ý SKU CT dùng chung cho cả ô SKU CT và ô Mã gian (Hỗ trợ lọc lớp 2 theo ký tự đầu)
   const searchSkuCtMatches = useCallback((query, firstChar = '') => {
@@ -312,7 +315,7 @@ export default function HangHoanDrawer({
     allMatches.sort((a, b) => (b.sku_ct || '').localeCompare(a.sku_ct || ''));
 
     return allMatches.slice(0, 30);
-  }, [sanphamData, udctData]);
+  }, [sanphamData, udctData, hhShopDienData, checkNgayRows]);
 
   const selectSkuCtFromMaGian = (item) => {
     const chosenSkuCt = item.sku_ct || item.id_sp_ct || '';
@@ -606,7 +609,20 @@ export default function HangHoanDrawer({
       so_luong: item.sl || '1',
     }));
 
-    const allData = [...udctData, ...shopSuggestions];
+    const checkNgaySuggestions = checkNgayRows.map(item => ({
+      ...item,
+      _suggestionSource: 'check_ngay',
+      mvd: item.mvd || '',
+      mdh: item.mdh || '',
+      ma_gian: item.ma_gian || '',
+      ten_gian: item.ten_gian || '',
+    }));
+
+    const udctSuggestions = udctData.map(item => ({
+      ...item,
+      _suggestionSource: 'up_don_ct',
+    }));
+    const allData = [...udctSuggestions, ...shopSuggestions, ...checkNgaySuggestions];
 
     // Nếu gõ chính mã gian vào ô tìm kiếm, trả về các đơn của gian đó (giới hạn 15)
     if (mg && q === mg) {
@@ -686,6 +702,10 @@ export default function HangHoanDrawer({
       : (item.mdh ? `MDH: ${item.mdh}` : '');
     const slg = item.slg_xuat || item.so_luong || '1';
     const skuDisplay = item.id_sp_ct || item.id_sp || '';
+    const sourceLabel = item._suggestionSource === 'check_ngay'
+      ? `CHECK NGÀY${item.ngay ? `: ${item.ngay}` : ''}`
+      : item._suggestionSource === 'up_don_ct' ? 'UP ĐƠN CT' : '';
+    const sourceClass = item._suggestionSource === 'check_ngay' ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-indigo-700 bg-indigo-50 border-indigo-200';
 
     return (
       <div
@@ -708,6 +728,7 @@ export default function HangHoanDrawer({
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1 truncate">
           {item.ma_gian && <span className="font-semibold text-slate-700 shrink-0">{item.ma_gian}</span>}
+          {sourceLabel && <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${sourceClass}`}>{sourceLabel}</span>}
           {item.ma_gian && skuDisplay && <span className="text-slate-300">•</span>}
           {skuDisplay && <span className="text-indigo-600 font-medium shrink-0">{skuDisplay}</span>}
           {item.ten_sp && <span className="text-slate-300">•</span>}
