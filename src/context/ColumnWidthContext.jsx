@@ -84,6 +84,21 @@ export const MODULE_COLUMNS_CONFIG = {
       { key: 'anh', label: 'Ảnh', defaultWidth: 70, minWidth: 50, align: 'center' },
     ],
   },
+  check_ngay: {
+    label: 'Check ngày',
+    columns: [
+      { key: 'checkbox', label: 'Chọn dòng', defaultWidth: 44, minWidth: 36, align: 'center', fixed: true },
+      { key: 'stt', label: '#', defaultWidth: 44, minWidth: 36, align: 'center' },
+      { key: 'id', label: 'ID', defaultWidth: 70, minWidth: 50, align: 'center' },
+      { key: 'ngay', label: 'Ngày', defaultWidth: 100, minWidth: 70, align: 'center' },
+      { key: 'mvd', label: 'MVD trả', defaultWidth: 160, minWidth: 90, align: 'left' },
+      { key: 'mdh', label: 'MDH trả', defaultWidth: 160, minWidth: 90, align: 'left' },
+      { key: 'ten_gian', label: 'Tên gian', defaultWidth: 180, minWidth: 100, align: 'left' },
+      { key: 'ma_gian', label: 'Mã gian', defaultWidth: 100, minWidth: 60, align: 'center' },
+      { key: 'trang_thai', label: 'Trạng thái', defaultWidth: 110, minWidth: 70, align: 'center' },
+      { key: 'thao_tac', label: 'Thao tác', defaultWidth: 80, minWidth: 60, align: 'center', fixed: true },
+    ],
+  },
   inventory: {
     label: 'Quản lý Tồn kho',
     columns: [

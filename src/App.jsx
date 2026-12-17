@@ -252,7 +252,7 @@ function MainApp() {
       case 'hh_shop_dien':
         return <HHShopDienPage />;
       case 'check_ngay':
-        return <CheckNgayPage />;
+        return <CheckNgayPage onNavigate={setActiveModule} />;
       default:
         return <HomePage onNavigate={setActiveModule} />;
     }

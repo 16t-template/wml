@@ -302,7 +302,27 @@ export default function HangHoanFilter(props) {
            </button>
         </div>
 
-        {/* 5. Lọc nâng cao Button */}
+        {/* 5. Thao tác nhanh: đặt cạnh bộ lọc để thanh công cụ gọn hơn */}
+        <button
+          type="button"
+          onClick={handleContinuousScan}
+          className="h-8 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 bg-violet-600 text-white font-bold rounded-lg text-xs hover:bg-violet-700 active:scale-[0.98] transition-all shadow-xs cursor-pointer shrink-0"
+          title="Quét MVD"
+        >
+          <QrCode className="w-4 h-4" />
+          <span className="hidden sm:inline">Quét MVD</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleOpenCreate}
+          className="h-8 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 bg-indigo-600 text-white font-bold rounded-lg text-xs hover:bg-indigo-700 active:scale-[0.98] transition-all shadow-xs cursor-pointer shrink-0"
+          title="Thêm mới"
+        >
+          <Plus className="w-4 h-4" />
+          <span className="hidden sm:inline">Thêm mới</span>
+        </button>
+
+        {/* 6. Lọc nâng cao Button */}
         <button 
           type="button"
           onClick={() => setIsFilterOpen(!isFilterOpen)} 
@@ -318,7 +338,7 @@ export default function HangHoanFilter(props) {
            {hasAdvancedFilters && <span className="w-2 h-2 rounded-full bg-rose-500 ml-0.5"></span>}
         </button>
 
-        {/* 6. Kiểu xem Bảng/Thẻ */}
+        {/* 7. Kiểu xem Bảng/Thẻ */}
         <button
           type="button"
           onClick={() => setViewMode(viewMode === 'table' ? 'card' : 'table')}
@@ -328,25 +348,6 @@ export default function HangHoanFilter(props) {
           {viewMode === 'table' ? <LayoutGrid className="w-4 h-4" /> : <TableIcon className="w-4 h-4" />}
         </button>
 
-        {/* 7. Quét MVD */}
-        <button
-          type="button"
-          onClick={handleContinuousScan}
-          className="px-4 py-1.5 flex items-center justify-center gap-1.5 bg-violet-600 text-white font-bold rounded-lg text-xs hover:bg-violet-700 active:scale-[0.98] transition-all shadow-xs cursor-pointer shrink-0"
-        >
-          <QrCode className="w-4 h-4" />
-          <span className="hidden sm:inline">Quét MVD</span>
-        </button>
-
-        {/* 8. Thêm mới */}
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="px-4 py-1.5 flex items-center justify-center gap-1.5 bg-indigo-600 text-white font-bold rounded-lg text-xs hover:bg-indigo-700 active:scale-[0.98] transition-all shadow-xs cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span className="hidden sm:inline">Thêm mới</span>
-        </button>
       </div>
 
       {/* Export and Delete buttons (Only show if items are selected) */}

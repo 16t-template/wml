@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 
-export default function NotificationPopover() {
+export default function NotificationPopover({ className = '' }) {
   const [isOpen, setIsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(2);
   const popoverRef = useRef(null);
@@ -60,7 +60,7 @@ export default function NotificationPopover() {
   };
 
   return (
-    <div className="relative" ref={popoverRef}>
+    <div className={`relative ${className}`} ref={popoverRef}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}

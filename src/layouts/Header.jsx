@@ -152,7 +152,7 @@ export default function Header({
         <button
           type="button"
           onClick={triggerSync}
-          className="flex items-center gap-1 sm:gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 text-xs font-bold shadow-2xs transition-all cursor-pointer group shrink-0"
+          className="hidden flex items-center gap-1 sm:gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 text-xs font-bold shadow-2xs transition-all cursor-pointer group shrink-0"
           title={`Đang kết nối Realtime với Google Sheets\n- Tự động quét ngầm: mỗi 25 giây\n- Tự làm mới: khi quay lại tab trình duyệt\n- Lần quét cuối: ${lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString('vi-VN') : 'Vừa xong'}\n(Bấm vào đây để làm mới dữ liệu ngay)`}
         >
           <span className="relative flex h-2 w-2 shrink-0">
@@ -166,7 +166,7 @@ export default function Header({
 
         {/* Network & Offline Queue Indicator */}
         <div
-          className={`flex items-center gap-1 sm:gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-bold shadow-2xs transition-all shrink-0 ${isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}
+          className={`hidden flex items-center gap-1 sm:gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-bold shadow-2xs transition-all shrink-0 ${isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}
           title={isOfflineSyncing ? 'Đang đồng bộ dữ liệu ngoại tuyến...' : isOnline ? (queueCount > 0 ? `Đang Online (${queueCount} đơn chờ đẩy)` : 'Đang Online') : `Mất kết nối Internet (${queueCount} đơn lưu tạm)`}
         >
           {isOfflineSyncing ? (
@@ -186,13 +186,13 @@ export default function Header({
           </span>
         </div>
 
-        <NotificationPopover />
+        <NotificationPopover className="hidden" />
 
         {/* Dedicated "Cài App" Button */}
         <button
           type="button"
           onClick={() => setShowInstallModal(true)}
-          className="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-700 transition-all text-xs font-bold shadow-2xs group shrink-0"
+          className="hidden flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-700 transition-all text-xs font-bold shadow-2xs group shrink-0"
           title="Cài đặt App UPMISA trên điện thoại (Android & iPhone)"
         >
           <Smartphone className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform shrink-0" />
@@ -203,7 +203,7 @@ export default function Header({
         <button
           type="button"
           onClick={() => openSettings('columns', activeModule)}
-          className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 transition-all text-xs font-bold shadow-2xs group shrink-0"
+          className="hidden flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 transition-all text-xs font-bold shadow-2xs group shrink-0"
           title="Mở Cài đặt hệ thống, cỡ chữ & kích thước cột"
         >
           <Settings className="w-4 h-4 text-blue-600 group-hover:rotate-45 transition-transform duration-300 shrink-0" />
@@ -269,6 +269,16 @@ export default function Header({
 
               {/* Menu Items */}
               <div className="p-1.5 space-y-1">
+                <button type="button" onClick={() => { triggerSync(); setAccountMenuOpen(false); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-slate-700 hover:bg-emerald-50 transition-colors group">
+                  <div className="p-2 rounded-lg bg-emerald-100 text-emerald-600"><RefreshCcw className={`w-4 h-4 ${isAutoSyncing ? 'animate-spin' : ''}`} /></div>
+                  <div className="flex-1"><p className="font-bold text-slate-800">Realtime Google Sheets</p><p className="text-[10px] text-slate-400 font-normal">Bấm để đồng bộ ngay</p></div>
+                </button>
+                <div className="flex items-center gap-3 px-3 py-2.5 text-xs font-semibold text-slate-700">
+                  <div className={`p-2 rounded-lg ${isOnline ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>{isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}</div>
+                  <div className="flex-1"><p className="font-bold text-slate-800">{isOnline ? 'Đang Online' : 'Đang Offline'}</p><p className="text-[10px] text-slate-400 font-normal">Trạng thái kết nối</p></div>
+                </div>
+                <div className="px-3 py-1"><NotificationPopover /></div>
+
                 {/* 1. Cài đặt hệ thống & Cỡ chữ */}
                 <button
                   type="button"

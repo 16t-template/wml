@@ -56,6 +56,8 @@ export default function HangHoanPage() {
   const [drawerMode, setDrawerMode] = useState('edit'); // 'create' | 'edit'
   const [selectedItem, setSelectedItem] = useState(null);
   const [drawerAutoScan, setDrawerAutoScan] = useState(false);
+  const [prefillTick, setPrefillTick] = useState(0);
+  const [returnToCheckNgay, setReturnToCheckNgay] = useState(false);
 
   // Image Preview Modal
   const [previewImage, setPreviewImage] = useState('');
@@ -398,6 +400,37 @@ export default function HangHoanPage() {
     setIsDrawerOpen(true);
   };
 
+  // Nhận dữ liệu chuyển từ module Check ngày để mở form thêm mới đã điền sẵn.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('hanghoan_prefill');
+      if (!raw) return;
+      const prefill = JSON.parse(raw);
+      localStorage.removeItem('hanghoan_prefill');
+      if (!prefill?.mvd && !prefill?.ma_gian) return;
+      setReturnToCheckNgay(true);
+      ensureSanphamData();
+      ensureUdctData();
+      setSelectedItem({
+        ngay_nhan: prefill.ngay_nhan || todayStr,
+        mvd: prefill.mvd || '', mvd_2: '', ma_gian: prefill.ma_gian || '',
+        anh_1: '', anh_2: '', anh_3: '', sku: '', sku_ct: '', slg: '1',
+        tinh_trang: '', trang_thai: 'Hoàn', ten_sp: '', kho: 'KHO', id_dh: '', ghi_chu: '',
+      });
+      setDrawerMode('create');
+      setDrawerAutoScan(false);
+      setIsDrawerOpen(true);
+    } catch (err) {
+      console.warn('Không đọc được dữ liệu chuyển từ Check ngày:', err);
+    }
+  }, [prefillTick]);
+
+  useEffect(() => {
+    const handlePrefill = () => setPrefillTick((v) => v + 1);
+    window.addEventListener('hanghoan-prefill', handlePrefill);
+    return () => window.removeEventListener('hanghoan-prefill', handlePrefill);
+  }, []);
+
   const handleCopy = (item) => {
     if (user?.role === 'kinhdoanh') {
       showToast('Tài khoản KINHDOANH không được sao chép Dữ liệu Hàng hoàn.', 'warning');
@@ -466,6 +499,10 @@ export default function HangHoanPage() {
         showToast('Đã thêm mới Hàng hoàn thành công!', 'success');
         setIsDrawerOpen(false);
         loadData();
+        if (returnToCheckNgay) {
+          window.history.pushState({}, '', '/check-ngay');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }
         return true;
       } catch (err) {
         console.error('Error adding Hang Hoan:', err);

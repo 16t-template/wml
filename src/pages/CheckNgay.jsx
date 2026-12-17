@@ -5,6 +5,7 @@ import ClearFiltersButton from '../components/common/ClearFiltersButton';
 import Pagination from '../components/common/Pagination';
 import FooterPortal from '../components/common/FooterPortal';
 import { useToast } from '../context/ToastContext';
+import { useColumnWidths } from '../context/ColumnWidthContext';
 import { CONFIG } from '../config/config';
 import { fetchSheetData, appendSheetData, batchUpdateSheetValues, deleteSheetRow, deleteSheetRows } from '../services/googleSheetsApi';
 import QRScannerModal from '../components/common/QRScannerModal';
@@ -13,7 +14,7 @@ import HangHoanQuickEdit from '../components/checkngay/HangHoanQuickEdit';
 import CheckNgayPasteModal from '../components/checkngay/CheckNgayPasteModal';
 import { exportToExcel } from '../services/excelExport';
 import { toYMD, parseDmyToYmd, formatYmdToDmy, shiftDate } from '../utils/dateUtils';
-import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck, Plus, X, QrCode, Loader2, List, ClipboardPaste, BarChart3, Trash2 } from 'lucide-react';
+import { Search, RotateCw, ChevronLeft, ChevronRight, Download, CalendarCheck, Plus, X, QrCode, Loader2, List, ClipboardPaste, BarChart3, Trash2, SlidersHorizontal } from 'lucide-react';
 
 // Sheet CHECK_NGAY: id | ngày | mvd trả | mdh trả | ten gian | mã gian
 const normalizeDate = (val) => toYMD(val) || parseDmyToYmd(val) || '';
@@ -26,8 +27,9 @@ const deriveGian = (maGian, tenGian) => {
   return m ? m[1].toUpperCase() : '';
 };
 
-export default function CheckNgayPage() {
+export default function CheckNgayPage({ onNavigate }) {
   const { showToast } = useToast();
+  const { isColumnVisible, toggleColumnVisibility, getColStyle, getOrderedColumns } = useColumnWidths();
   const todayStr = toYMD(new Date());
 
   const [rows, setRows] = useState([]);
@@ -45,6 +47,16 @@ export default function CheckNgayPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(100);
+  const [searchScanOpen, setSearchScanOpen] = useState(false);
+  const [columnMenuOpen, setColumnMenuOpen] = useState(false);
+  const visibleColumns = {
+    id: isColumnVisible('check_ngay', 'id'), ngay: isColumnVisible('check_ngay', 'ngay'),
+    mvd: isColumnVisible('check_ngay', 'mvd'), mdh: isColumnVisible('check_ngay', 'mdh'),
+    tenGian: isColumnVisible('check_ngay', 'ten_gian'), maGian: isColumnVisible('check_ngay', 'ma_gian'),
+    trangThai: isColumnVisible('check_ngay', 'trang_thai'),
+  };
+  const checkNgayOrder = getOrderedColumns('check_ngay').map((c) => c.key);
+  const orderStyle = (key) => ({ order: checkNgayOrder.indexOf(key) });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -380,6 +392,17 @@ Không hoàn tác được.`;
   const selectedRows = rows.filter((r) => selected.has(r.rowIndex));
   const allPageSel = pageRows.length > 0 && pageRows.every((r) => selected.has(r.rowIndex));
   const somePageSel = pageRows.some((r) => selected.has(r.rowIndex));
+  const openHangHoanFromCheckNgay = (r) => {
+    try {
+      localStorage.setItem('hanghoan_prefill', JSON.stringify({
+        mvd: r.mvd || '',
+        ma_gian: r.gian || '',
+        ngay_nhan: r.ngay || '',
+      }));
+    } catch {}
+    onNavigate?.('hang_hoan');
+    window.setTimeout(() => window.dispatchEvent(new Event('hanghoan-prefill')), 120);
+  };
   const toggleAllPage = () =>
     setSelected((prev) => {
       const n = new Set(prev);
@@ -448,7 +471,6 @@ Không hoàn tác được.`;
           <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <CalendarCheck className="w-4 h-4" />
           </div>
-          <h2 className="font-bold text-slate-800 text-sm">Check ngày</h2>
         </div>
 
         {(
@@ -463,6 +485,9 @@ Không hoàn tác được.`;
             placeholder={tab === 'thongke' ? 'Tìm MVD, MDH, mã gian, SKU, tên gian...' : 'Tìm ID, MVD trả, MDH trả, tên gian, mã gian...'}
             className="w-full h-8 pl-8 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-200"
           />
+          <button type="button" onClick={() => setSearchScanOpen(true)} title="Quét QR để tìm kiếm" className="absolute right-1 top-1 h-6 w-7 flex items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-50">
+            <QrCode className="w-4 h-4" />
+          </button>
         </div>
         )}
 
@@ -536,7 +561,7 @@ Không hoàn tác được.`;
           }}
           options={maGianOptions.map(([mg, n]) => ({ value: mg, label: `${mg} (${n})` }))}
           placeholder="Tất cả mã gian"
-          className="w-36"
+          className="w-28 sm:w-36"
         />
 
         <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg text-xs font-bold">
@@ -560,9 +585,6 @@ Không hoàn tác được.`;
           ))}
         </div>
 
-        <div className="h-8 px-3 flex items-center gap-1 bg-indigo-50 border border-indigo-100 rounded-lg text-xs font-bold text-indigo-700">
-          Số dòng: {filtered.length.toLocaleString('vi-VN')}
-        </div>
         </>
         )}
 
@@ -590,18 +612,19 @@ Không hoàn tác được.`;
           )}
           <button
             onClick={openAdd}
-            className="h-8 px-3 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
+            title="Thêm mới"
+            className="h-8 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
           >
             <Plus className="w-3.5 h-3.5" />
-            Thêm mới
+            <span className="hidden sm:inline">Thêm mới</span>
           </button>
           <button
             onClick={() => setPasteOpen(true)}
             title="Dán nhiều dòng copy từ Excel / Google Sheet"
-            className="h-8 px-3 flex items-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-bold"
+            className="h-8 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-bold"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
-            Dán nhiều dòng
+            <span className="hidden sm:inline">Dán nhiều dòng</span>
           </button>
           <button
             onClick={handleReload}
@@ -610,13 +633,6 @@ Không hoàn tác được.`;
             className="h-8 w-8 flex items-center justify-center bg-white border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
             <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            onClick={handleExport}
-            className="h-8 px-3 flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Xuất Excel
           </button>
         </div>
       </div>
@@ -645,9 +661,9 @@ Không hoàn tác được.`;
       {/* Bảng */}
       <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-auto">
         <table className="w-full text-left border-collapse text-xs">
-          <thead className="bg-slate-100 text-slate-700 font-bold uppercase sticky top-0 z-10">
-            <tr>
-              <th className="pl-3 pr-1 py-2.5 w-8 text-center">
+          <thead style={{ display: 'block' }} className="bg-slate-100 text-slate-700 font-bold uppercase sticky top-0 z-10">
+            <tr style={{ display: 'flex' }}>
+              <th style={{ ...orderStyle('checkbox'), width: 44 }} className="pl-3 pr-1 py-2.5 w-8 text-center">
                 <input
                   type="checkbox"
                   className="w-4 h-4 accent-indigo-600 cursor-pointer align-middle"
@@ -657,18 +673,18 @@ Không hoàn tác được.`;
                   title="Chọn tất cả dòng trong trang"
                 />
               </th>
-              <th className="px-2 py-2.5 w-10 text-center">#</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">ID</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">Ngày</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">MVD trả</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">MDH trả</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">Tên gian</th>
-              <th className="px-3 py-2.5 whitespace-nowrap text-center">Mã gian</th>
-              <th className="px-3 py-2.5 whitespace-nowrap text-center">Trạng thái</th>
-              <th className="px-3 py-2.5 whitespace-nowrap text-center w-16">Thao tác</th>
+              <th style={{ ...orderStyle('stt'), width: 44 }} className="px-2 py-2.5 w-10 text-center">#</th>
+              {visibleColumns.id && <th style={{ ...getColStyle('check_ngay', 'id', 70), ...orderStyle('id') }} className="px-3 py-2.5 whitespace-nowrap">ID</th>}
+              {visibleColumns.ngay && <th style={{ ...getColStyle('check_ngay', 'ngay', 100), ...orderStyle('ngay') }} className="px-3 py-2.5 whitespace-nowrap">Ngày</th>}
+              {visibleColumns.mvd && <th style={{ ...getColStyle('check_ngay', 'mvd', 160), ...orderStyle('mvd') }} className="px-3 py-2.5 whitespace-nowrap">MVD trả</th>}
+              {visibleColumns.mdh && <th style={{ ...getColStyle('check_ngay', 'mdh', 160), ...orderStyle('mdh') }} className="px-3 py-2.5 whitespace-nowrap">MDH trả</th>}
+              {visibleColumns.tenGian && <th style={{ ...getColStyle('check_ngay', 'ten_gian', 180), ...orderStyle('ten_gian') }} className="px-3 py-2.5 whitespace-nowrap">Tên gian</th>}
+              {visibleColumns.maGian && <th style={{ ...getColStyle('check_ngay', 'ma_gian', 100), ...orderStyle('ma_gian') }} className="px-3 py-2.5 whitespace-nowrap text-center">Mã gian</th>}
+              {visibleColumns.trangThai && <th style={{ ...getColStyle('check_ngay', 'trang_thai', 110), ...orderStyle('trang_thai') }} className="px-3 py-2.5 whitespace-nowrap text-center">Trạng thái</th>}
+              <th style={{ ...orderStyle('thao_tac'), width: 80 }} className="px-3 py-2.5 whitespace-nowrap text-center w-16">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody style={{ display: 'block' }} className="divide-y divide-slate-100">
             {loading && rows.length === 0 ? (
               <tr>
                 <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
@@ -685,13 +701,13 @@ Không hoàn tác được.`;
               pageRows.map((r, i) => {
                 const dup = r.mvd && mvdCount.get(r.mvd) > 1;
                 return (
-                  <tr
+                  <tr style={{ display: 'flex' }}
                     key={r.rowIndex}
                     onClick={() => openEdit(r)}
                     title="Bấm để sửa dòng này"
                     className={`cursor-pointer ${selected.has(r.rowIndex) ? 'bg-indigo-50 hover:bg-indigo-100/70' : 'hover:bg-indigo-50/60'}`}
                   >
-                    <td className="pl-3 pr-1 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                    <td style={{ ...orderStyle('checkbox'), width: 44 }} className="pl-3 pr-1 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         className="w-4 h-4 accent-indigo-600 cursor-pointer align-middle"
@@ -699,10 +715,10 @@ Không hoàn tác được.`;
                         onChange={() => toggleSel(r.rowIndex)}
                       />
                     </td>
-                    <td className="px-2 py-2 text-center text-slate-400">{(page - 1) * pageSize + i + 1}</td>
-                    <td className="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{r.id || '-'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatYmdToDmy(r.ngay) || r.ngayRaw || '-'}</td>
-                    <td className="px-3 py-2 font-mono font-bold text-slate-800 whitespace-nowrap">
+                    <td style={{ ...orderStyle('stt'), width: 44 }} className="px-2 py-2 text-center text-slate-400">{(page - 1) * pageSize + i + 1}</td>
+                    {visibleColumns.id && <td style={{ ...getColStyle('check_ngay', 'id', 70), ...orderStyle('id') }} className="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{r.id || '-'}</td>}
+                    {visibleColumns.ngay && <td style={{ ...getColStyle('check_ngay', 'ngay', 100), ...orderStyle('ngay') }} className="px-3 py-2 whitespace-nowrap">{formatYmdToDmy(r.ngay) || r.ngayRaw || '-'}</td>}
+                    {visibleColumns.mvd && <td style={{ ...getColStyle('check_ngay', 'mvd', 160), ...orderStyle('mvd') }} className="px-3 py-2 font-mono font-bold text-slate-800 whitespace-nowrap">
                       {r.mvd || '-'}
                       {dup && (
                         <span
@@ -712,18 +728,28 @@ Không hoàn tác được.`;
                           Trùng {mvdCount.get(r.mvd)}
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-blue-700 whitespace-nowrap">{r.mdh || '-'}</td>
-                    <td className="px-3 py-2 text-slate-700">{r.ten_gian || '-'}</td>
-                    <td className="px-3 py-2 text-center font-bold text-slate-800">{r.gian || '-'}</td>
-                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                    </td>}
+                    {visibleColumns.mdh && <td style={{ ...getColStyle('check_ngay', 'mdh', 160), ...orderStyle('mdh') }} className="px-3 py-2 font-mono text-blue-700 whitespace-nowrap">{r.mdh || '-'}</td>}
+                    {visibleColumns.tenGian && <td style={{ ...getColStyle('check_ngay', 'ten_gian', 180), ...orderStyle('ten_gian') }} className="px-3 py-2 text-slate-700">{r.ten_gian || '-'}</td>}
+                    {visibleColumns.maGian && <td style={{ ...getColStyle('check_ngay', 'ma_gian', 100), ...orderStyle('ma_gian') }} className="px-3 py-2 text-center font-bold text-slate-800">{r.gian || '-'}</td>}
+                    {visibleColumns.trangThai && <td style={{ ...getColStyle('check_ngay', 'trang_thai', 110), ...orderStyle('trang_thai') }} className="px-3 py-2 text-center whitespace-nowrap">
                       {statusOf(r) === 'co' ? (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Có</span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">Chưa thấy</span>
                       )}
-                    </td>
-                    <td className="px-3 py-1 text-center">
+                    </td>}
+                    <td style={{ ...orderStyle('thao_tac'), width: 80 }} className="px-3 py-1 text-center">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openHangHoanFromCheckNgay(r);
+                        }}
+                        title="Thêm dòng này vào Hàng hoàn"
+                        className="mr-1 px-1.5 py-1 rounded-md text-[10px] font-bold text-indigo-600 hover:bg-indigo-50"
+                      >
+                        Thêm HH
+                      </button>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -867,6 +893,17 @@ Không hoàn tác được.`;
           </form>
         </div>
       )}
+
+      <QRScannerModal
+        isOpen={searchScanOpen}
+        title="Quét QR để tìm Check ngày"
+        onClose={() => setSearchScanOpen(false)}
+        onScanSuccess={(val) => {
+          setSearchTerm((val || '').trim());
+          setCurrentPage(1);
+          setSearchScanOpen(false);
+        }}
+      />
 
       <QRScannerModal
         isOpen={scanOpen}
