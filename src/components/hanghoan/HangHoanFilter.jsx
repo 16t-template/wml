@@ -28,6 +28,8 @@ export default function HangHoanFilter(props) {
     setFilters,
     khoList = [],
     maGianList = [],
+    mvdPrefixList = [], // [[đầu mã, số dòng]]
+    skuOptions = [],
     totalCount,
     selectedCount = 0,
     onDeleteSelected = () => {},
@@ -75,6 +77,9 @@ export default function HangHoanFilter(props) {
   const currentKho = khoFilter ?? filters.kho ?? '';
   const currentTrangThai = trangThaiFilter ?? filters.trangThai ?? '';
   const currentMaGian = maGianFilter ?? filters.maGian ?? '';
+  const currentMvdPrefix = filters.mvdPrefix ?? '';
+  const currentCoSku = filters.coSku ?? '';
+  const currentSku = filters.sku ?? '';
   const currentSearch = searchQuery ?? filters.search ?? '';
   const stores = gianHangOptions || maGianList || [];
 
@@ -110,6 +115,12 @@ export default function HangHoanFilter(props) {
     if (setMaGianFilter) setMaGianFilter(mg);
     if (setFilters) setFilters((prev) => ({ ...prev, maGian: mg }));
   };
+
+  const updateMvdPrefix = (v) => setFilters?.((prev) => ({ ...prev, mvdPrefix: v.trim().toUpperCase() }));
+  // "Không có SKU" và SKU cụ thể loại trừ nhau
+  const updateCoSku = (v) => setFilters?.((prev) => ({ ...prev, coSku: v, sku: v === 'khong' ? '' : prev.sku }));
+  const updateSku = (v) =>
+    setFilters?.((prev) => ({ ...prev, sku: v, coSku: v && prev.coSku === 'khong' ? '' : prev.coSku }));
 
   const updateSearch = (s) => {
     if (setSearchQuery) setSearchQuery(s);
@@ -207,13 +218,19 @@ export default function HangHoanFilter(props) {
   };
 
   // Check if any advanced filters are active to highlight the filter button
-  const hasAdvancedFilters = currentKho !== '' || currentTrangThai !== '' || currentMaGian !== '';
+  const hasAdvancedFilters =
+    currentKho !== '' ||
+    currentTrangThai !== '' ||
+    currentMaGian !== '' ||
+    currentMvdPrefix !== '' ||
+    currentCoSku !== '' ||
+    currentSku !== '';
 
   // Bỏ lọc: về mặc định như lúc mới mở (hôm nay, không lọc kho / trạng thái / gian / tìm kiếm)
   const handleClearFilters =
     onClearFilters ||
     (setFilters
-      ? () => setFilters((prev) => ({ ...prev, from: todayStr, to: todayStr, kho: '', maGian: '', trangThai: '', search: '' }))
+      ? () => setFilters((prev) => ({ ...prev, from: todayStr, to: todayStr, kho: '', maGian: '', trangThai: '', mvdPrefix: '', coSku: '', sku: '', search: '' }))
       : null);
   const filtersActive = hasAdvancedFilters || !!currentSearch || currentFrom !== todayStr || currentTo !== todayStr;
 
@@ -393,7 +410,7 @@ export default function HangHoanFilter(props) {
 
       {/* OVERLAY FILTER DRAWER */}
       {isFilterOpen && (
-        <div className="absolute top-12 right-2 lg:right-6 w-[320px] bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] border border-slate-200 z-50 p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute top-12 right-2 lg:right-6 w-[min(420px,calc(100vw-2rem))] bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] border border-slate-200 z-50 p-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
            <div className="flex justify-between items-center mb-1 border-b border-slate-100 pb-2">
              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                <Filter className="w-4 h-4 text-indigo-600" />
@@ -422,6 +439,7 @@ export default function HangHoanFilter(props) {
                 />
               </div>
 
+             <div className="grid grid-cols-2 gap-3">
              {/* Chọn Kho */}
              <div>
                <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Kho</label>
@@ -462,6 +480,70 @@ export default function HangHoanFilter(props) {
                </div>
              </div>
 
+             </div>
+
+             {/* Ký tự đầu MVD */}
+             <div>
+               <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Ký tự đầu MVD</label>
+               <div className="flex flex-wrap items-center gap-1.5">
+                 <input
+                   type="text" autoComplete="off" spellCheck="false"
+                   value={currentMvdPrefix}
+                   onChange={(e) => updateMvdPrefix(e.target.value)}
+                   placeholder="vd: SPX"
+                   className="w-24 h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold uppercase placeholder:normal-case outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                 />
+                 {mvdPrefixList.map(([p, n]) => (
+                   <button
+                     key={p}
+                     type="button"
+                     onClick={() => updateMvdPrefix(currentMvdPrefix === p ? '' : p)}
+                     className={`px-2 py-1.5 rounded-lg text-[11px] border transition-all cursor-pointer ${
+                       currentMvdPrefix === p
+                         ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold shadow-xs'
+                         : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
+                     }`}
+                   >
+                     {p} <span className="text-slate-400">{n}</span>
+                   </button>
+                 ))}
+               </div>
+             </div>
+
+             {/* Có SKU hay không */}
+             <div>
+               <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">SKU</label>
+               <div className="flex flex-wrap gap-1.5">
+                 {[['', 'Tất cả'], ['co', 'Có SKU'], ['khong', 'Không có SKU']].map(([val, label]) => (
+                   <button
+                     key={val || 'all'}
+                     type="button"
+                     onClick={() => updateCoSku(val)}
+                     className={`px-3 py-1.5 rounded-lg text-[11px] border transition-all cursor-pointer ${
+                       currentCoSku === val
+                         ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold shadow-xs'
+                         : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
+                     }`}
+                   >
+                     {label}
+                   </button>
+                 ))}
+               </div>
+             </div>
+
+             <div className="grid grid-cols-2 gap-3">
+             {/* SKU cụ thể */}
+             <div>
+               <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">SKU cụ thể</label>
+               <SearchSelect
+                 value={currentSku}
+                 onChange={updateSku}
+                 options={skuOptions}
+                 placeholder="Gõ SKU / SKU CT..."
+                 allLabel="Tất cả SKU"
+               />
+             </div>
+
              {/* Chọn Gian hàng */}
              <div>
                <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Gian hàng</label>
@@ -472,6 +554,7 @@ export default function HangHoanFilter(props) {
                  placeholder="-- Tất cả gian hàng --"
                />
              </div>
+             </div>
            </div>
 
            {/* Footer Action */}
@@ -481,6 +564,9 @@ export default function HangHoanFilter(props) {
                  updateKho('');
                  updateTrangThai('');
                  updateMaGian('');
+                 updateMvdPrefix('');
+                 updateCoSku('');
+                 updateSku('');
                  handleToday();
                }} 
                className="text-[11px] text-slate-500 hover:text-rose-600 font-medium px-3 py-1.5 rounded hover:bg-rose-50 transition-colors cursor-pointer"

@@ -21,6 +21,12 @@ import ImagePreviewModal from '../components/common/ImagePreviewModal';
 import QRScannerModal from '../components/common/QRScannerModal';
 import { useAutoSync } from '../hooks/useAutoSync';
 
+// Chuẩn hóa mã để so sánh; "-" coi như trống
+const normCode = (v) => {
+  const s = (v ?? '').toString().trim().toUpperCase();
+  return s === '-' ? '' : s;
+};
+
 export default function HangHoanPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -41,6 +47,9 @@ export default function HangHoanPage() {
     kho: '',
     maGian: '',
     trangThai: '',
+    mvdPrefix: '', // ký tự đầu MVD, vd SPX / GRQ
+    coSku: '', // '' | 'co' | 'khong'
+    sku: '', // SKU cha hoặc SKU CT cụ thể
     search: '',
   });
 
@@ -257,6 +266,32 @@ export default function HangHoanPage() {
     return [...new Set(data.map((i) => i.ma_gian).filter(Boolean))].sort();
   }, [data]);
 
+  // Gợi ý cho bộ lọc nâng cao, tính theo khoảng ngày đang chọn
+  const { mvdPrefixList, skuOptions } = useMemo(() => {
+    const prefixes = new Map();
+    const parents = new Map();
+    const details = new Map();
+    const add = (m, k) => k && m.set(k, (m.get(k) || 0) + 1);
+    data.forEach((item) => {
+      const ngay = toYMD(item.ngay_nhan);
+      if (filters.from && ngay < filters.from) return;
+      if (filters.to && ngay > filters.to) return;
+      add(prefixes, normCode(item.mvd).slice(0, 3));
+      const parent = normCode(item.sku);
+      const detail = normCode(item.sku_ct);
+      add(parents, parent);
+      if (detail !== parent) add(details, detail);
+    });
+    const skus = new Map(parents);
+    details.forEach((n, k) => skus.set(k, (skus.get(k) || 0) + n));
+    return {
+      mvdPrefixList: [...prefixes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+      skuOptions: [...skus.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([value, n]) => ({ value, label: `${value} (${n})` })),
+    };
+  }, [data, filters.from, filters.to]);
+
   // Compute SKU Tong Map
   const skuTongMap = useMemo(() => {
     const byMvd = new Map();
@@ -303,6 +338,17 @@ export default function HangHoanPage() {
       }
       if (filters.kho && item.kho !== filters.kho) return false;
       if (filters.maGian && item.ma_gian !== filters.maGian) return false;
+
+      if (filters.mvdPrefix && !normCode(item.mvd).startsWith(normCode(filters.mvdPrefix))) return false;
+
+      if (filters.coSku || filters.sku) {
+        const parent = normCode(item.sku);
+        const detail = normCode(item.sku_ct);
+        const hasSku = Boolean(parent || detail);
+        if (filters.coSku === 'co' && !hasSku) return false;
+        if (filters.coSku === 'khong' && hasSku) return false;
+        if (filters.sku && parent !== filters.sku && detail !== filters.sku) return false;
+      }
 
       if (filters.trangThai) {
         const itemTt = (item.trang_thai || '').toLowerCase().trim();
@@ -913,6 +959,8 @@ export default function HangHoanPage() {
         setFilters={setFilters}
         khoList={khoList}
         maGianList={maGianList}
+        mvdPrefixList={mvdPrefixList}
+        skuOptions={skuOptions}
         viewMode={viewMode}
         setViewMode={setViewModeAndSave}
         totalCount={filteredData.length}
