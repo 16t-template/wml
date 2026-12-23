@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -366,6 +367,12 @@ export default function BanDonPage() {
               <QrCode className="w-4 h-4 text-slate-700" />
             </button>
             <ClearFiltersButton onClick={clearFilters} active={dateFilter !== todayStr || !!khungFilter || !!searchTerm} />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_bandon"
+              fields={[
+                { key: 'khung', value: khungFilter, set: setKhungFilter },
+              ]}
+            />
             <button
               onClick={loadData}
               disabled={loading}

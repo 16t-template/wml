@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -298,6 +299,14 @@ export default function SanPhamPage() {
             </button>
 
             <ClearFiltersButton onClick={clearFilters} active={!!searchTerm || !!selectedPrefix1 || !!selectedPrefix2} />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_sanpham"
+              fields={[
+                { key: 'prefix1', value: selectedPrefix1, set: setSelectedPrefix1 },
+                { key: 'prefix2', value: selectedPrefix2, set: setSelectedPrefix2 },
+              ]}
+              onApply={() => setCurrentPage(1)}
+            />
             <button
               onClick={loadData}
               disabled={loading}

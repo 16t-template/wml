@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import SearchSelect from '../common/SearchSelect';
+import SavedFilters from '../common/SavedFilters';
 import {
   Table as TableIcon,
   LayoutGrid,
@@ -120,6 +121,23 @@ export default function HangHoanFilter(props) {
     if (setMaGianFilter) setMaGianFilter(mg);
     if (setFilters) setFilters((prev) => ({ ...prev, maGian: mg }));
   };
+
+  // Các lọc được lưu theo tên (không gồm ngày và từ khóa)
+  const savedField = (key, extra) => ({
+    key,
+    value: filters?.[key] ?? '',
+    set: (v) => setFilters?.((prev) => ({ ...prev, [key]: v })),
+    ...extra,
+  });
+  const savedFields = [
+    savedField('kho'),
+    savedField('trangThai'),
+    savedField('maGian'),
+    savedField('mvdPrefix'),
+    savedField('mvdPrefixLen', { value: filters?.mvdPrefixLen ?? 1, empty: 1, minor: true }),
+    savedField('coSku', { label: (v) => (v === 'co' ? 'Có SKU' : 'Không SKU') }),
+    savedField('sku'),
+  ];
 
   const updateMvdPrefix = (v) => setFilters?.((prev) => ({ ...prev, mvdPrefix: v.trim().toUpperCase() }));
   // Đổi số ký tự thì nhóm cũ không còn khớp nên bỏ luôn đầu mã đang chọn
@@ -595,6 +613,8 @@ export default function HangHoanFilter(props) {
              </div>
              </div>
            </div>
+
+           {setFilters && <SavedFilters storageKey="hh_saved_filters" fields={savedFields} />}
 
            {/* Footer Action */}
            <div className="mt-2 pt-3 border-t border-slate-100 flex justify-end">

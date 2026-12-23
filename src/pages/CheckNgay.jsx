@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import SearchSelect from '../components/common/SearchSelect';
 import DateRangePicker from '../components/common/DateRangePicker';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import Pagination from '../components/common/Pagination';
 import FooterPortal from '../components/common/FooterPortal';
 import { useToast } from '../context/ToastContext';
@@ -589,6 +590,27 @@ Không hoàn tác được.`;
         )}
 
         <ClearFiltersButton onClick={clearFilters} active={filtersActive} />
+        {tab === 'list' ? (
+          <SavedFiltersButton
+            key="list"
+            storageKey="loc_da_luu_checkngay"
+            fields={[
+              { key: 'maGian', value: maGianFilter, set: setMaGianFilter },
+              { key: 'trangThai', value: statusFilter, set: setStatusFilter, label: (v) => (v === 'co' ? 'Có' : 'Chưa thấy') },
+            ]}
+            onApply={() => setCurrentPage(1)}
+          />
+        ) : (
+          <SavedFiltersButton
+            key="thongke"
+            storageKey="loc_da_luu_checkngay_thongke"
+            fields={[
+              { key: 'gian', value: tkGian, set: setTkGian },
+              { key: 'kho', value: tkKho, set: setTkKho },
+              { key: 'trangThai', value: tkTrangThai, set: setTkTrangThai },
+            ]}
+          />
+        )}
 
         <div className="ml-auto flex items-center gap-2">
           {tab === 'list' && selectedRows.length > 0 && (

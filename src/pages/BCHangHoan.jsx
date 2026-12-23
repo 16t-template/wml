@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
@@ -215,6 +216,13 @@ export default function BCHangHoanPage() {
             <ClearFiltersButton
               onClick={clearFilters}
               active={fromDate !== todayStr || toDate !== todayStr || !!maGianFilter || !!skuCtFilter}
+            />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_bchanghoan"
+              fields={[
+                { key: 'maGian', value: maGianFilter, set: setMaGianFilter },
+                { key: 'skuCt', value: skuCtFilter, set: setSkuCtFilter },
+              ]}
             />
             <button
               onClick={handleReload}

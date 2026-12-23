@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import SearchSelect from '../components/common/SearchSelect';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -1493,6 +1494,13 @@ export default function HHShopDienPage() {
             <ClearFiltersButton
               onClick={clearFilters}
               active={!!fromDate || !!toDate || !!maGianFilter || doiSoatFilter !== 'ALL' || !!searchTerm}
+            />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_hhshopdien"
+              fields={[
+                { key: 'maGian', value: maGianFilter, set: setMaGianFilter },
+                { key: 'doiSoat', value: doiSoatFilter, set: setDoiSoatFilter, empty: 'ALL', label: (v) => ({ DA_NHAN: 'Đã nhận kho', CHO_NHAN: 'Chưa nhận kho', OVERDUE: 'Quá hạn > 7 ngày', LECH_HANG: 'Lệch SKU' })[v] },
+              ]}
             />
             <button
               onClick={() => loadData()}

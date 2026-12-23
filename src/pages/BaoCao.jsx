@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import SearchSelect from '../components/common/SearchSelect';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { CONFIG } from '../config/config';
@@ -1071,6 +1072,15 @@ export default function BaoCaoPage() {
             <ClearFiltersButton
               onClick={clearFilters}
               active={fromDate !== todayStr || toDate !== todayStr || !!maGianFilter || !!trangThaiFilter || !!skuFilter}
+            />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_baocao"
+              fields={[
+                { key: 'maGian', value: maGianFilter, set: setMaGianFilter },
+                { key: 'trangThai', value: trangThaiFilter, set: setTrangThaiFilter },
+                { key: 'sku', value: skuFilter, set: setSkuFilter },
+              ]}
+              onApply={() => setCurrentPage(1)}
             />
             <button
               onClick={handleReload}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
 import ResizableTh from '../components/common/ResizableTh';
@@ -390,6 +391,15 @@ export default function InventoryPage() {
             </button>
 
             <ClearFiltersButton onClick={clearFilters} active={!!searchTerm || sortCol !== 'ton_cuoi' || sortDir !== 'desc'} />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_tonkho"
+              fields={[
+                { key: 'search', value: searchTerm, set: setSearchTerm },
+                { key: 'sortCol', value: sortCol, set: setSortCol, empty: 'ton_cuoi', label: (v) => `Xếp theo ${({ id: 'mã', kho: 'kho', id_sp_ct: 'SP chi tiết', id_sp: 'SP cha', ten_sp: 'tên', ton_dau: 'tồn đầu', nhap: 'nhập', xuat: 'xuất' })[v]}` },
+                { key: 'sortDir', value: sortDir, set: setSortDir, empty: 'desc', label: () => 'Tăng dần' },
+              ]}
+              onApply={() => setCurrentPage(1)}
+            />
             <button
               onClick={loadData}
               disabled={loading}

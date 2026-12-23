@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import SearchSelect from '../components/common/SearchSelect';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -1188,7 +1189,7 @@ export default function DonHangPage() {
           </div>
 
           {/* Badges: Dòng & MVD + View Mode Toggle */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Chế độ xem: 1 nút, bấm để đổi qua lại Bảng <-> Thẻ */}
             <button
               type="button"
@@ -1209,6 +1210,19 @@ export default function DonHangPage() {
               <span className="text-xs font-bold text-emerald-600">{uniqueMvdCount.toLocaleString('vi-VN')}</span>
             </div>
             <ClearFiltersButton onClick={clearFilters} active={filtersActive} />
+            <SavedFiltersButton
+              storageKey="loc_da_luu_donhang"
+              fields={[
+                { key: 'san', value: sanFilter, set: setSanFilter },
+                { key: 'khungH', value: khungHFilter, set: setKhungHFilter },
+                { key: 'maGian', value: maGianFilter, set: setMaGianFilter },
+                { key: 'idSp', value: idSpFilter, set: setIdSpFilter },
+                { key: 'idSpCt', value: idSpCtFilter, set: setIdSpCtFilter },
+                { key: 'trangThai', value: [...selectedStatuses].sort(), set: (v) => setSelectedStatuses(new Set(v)), empty: [] },
+                { key: 'tab', value: activeTab, set: setActiveTab, empty: 'all', label: (v) => ({ cancelled: 'Đơn hủy', duplicate: 'Check trùng', notes: 'Ghi chú', noSku: 'Không có SKU' })[v] },
+              ]}
+              onApply={() => setCurrentPage(1)}
+            />
             <button
               onClick={handleReload}
               disabled={loading}

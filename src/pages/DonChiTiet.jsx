@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import ClearFiltersButton from '../components/common/ClearFiltersButton';
+import { SavedFiltersButton } from '../components/common/SavedFilters';
 import DateRangePicker from '../components/common/DateRangePicker';
 import { useToast } from '../context/ToastContext';
 import { useColumnWidths } from '../context/ColumnWidthContext';
@@ -355,6 +356,13 @@ export default function DonChiTietPage() {
           <ClearFiltersButton
             onClick={handleClearFilters}
             active={fromDate !== getTodayYmd() || toDate !== getTodayYmd() || !!nccFilter || !!searchTerm}
+          />
+          <SavedFiltersButton
+            storageKey="loc_da_luu_donchitiet"
+            fields={[
+              { key: 'ncc', value: nccFilter, set: setNccFilter },
+            ]}
+            onApply={() => setCurrentPage(1)}
           />
           {/* Quick Date Presets */}
           <div className="!hidden flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-bold">
