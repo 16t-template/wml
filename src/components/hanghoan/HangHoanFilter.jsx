@@ -21,6 +21,9 @@ import DateRangePicker from '../common/DateRangePicker';
 
 import ClearFiltersButton from '../common/ClearFiltersButton';
 
+const Count = ({ n }) =>
+  n === undefined ? null : <span className="ml-1 text-[10px] font-medium text-slate-400">{n.toLocaleString('vi-VN')}</span>;
+
 export default function HangHoanFilter(props) {
   const {
     // New unified props
@@ -30,6 +33,7 @@ export default function HangHoanFilter(props) {
     maGianList = [],
     mvdPrefixList = [], // [[đầu mã, số dòng]]
     skuOptions = [],
+    filterCounts = {}, // { kho, trangThai, coSku }: { giá trị: số dòng }
     totalCount,
     selectedCount = 0,
     onDeleteSelected = () => {},
@@ -78,6 +82,7 @@ export default function HangHoanFilter(props) {
   const currentTrangThai = trangThaiFilter ?? filters.trangThai ?? '';
   const currentMaGian = maGianFilter ?? filters.maGian ?? '';
   const currentMvdPrefix = filters.mvdPrefix ?? '';
+  const currentPrefixLen = filters.mvdPrefixLen ?? 1;
   const currentCoSku = filters.coSku ?? '';
   const currentSku = filters.sku ?? '';
   const currentSearch = searchQuery ?? filters.search ?? '';
@@ -117,6 +122,9 @@ export default function HangHoanFilter(props) {
   };
 
   const updateMvdPrefix = (v) => setFilters?.((prev) => ({ ...prev, mvdPrefix: v.trim().toUpperCase() }));
+  // Đổi số ký tự thì nhóm cũ không còn khớp nên bỏ luôn đầu mã đang chọn
+  const updatePrefixLen = (n) =>
+    setFilters?.((prev) => ({ ...prev, mvdPrefixLen: Math.min(10, Math.max(1, n)), mvdPrefix: '' }));
   // "Không có SKU" và SKU cụ thể loại trừ nhau
   const updateCoSku = (v) => setFilters?.((prev) => ({ ...prev, coSku: v, sku: v === 'khong' ? '' : prev.sku }));
   const updateSku = (v) =>
@@ -148,7 +156,9 @@ export default function HangHoanFilter(props) {
     return d;
   };
 
-  const dateDisplay = isSingleDay 
+  const dateDisplay = !currentFrom && !currentTo
+    ? 'Mọi ngày'
+    : isSingleDay 
     ? formatDateDisplay(currentFrom)
     : `${formatDateDisplay(currentFrom)} - ${formatDateDisplay(currentTo)}`;
 
@@ -230,7 +240,7 @@ export default function HangHoanFilter(props) {
   const handleClearFilters =
     onClearFilters ||
     (setFilters
-      ? () => setFilters((prev) => ({ ...prev, from: todayStr, to: todayStr, kho: '', maGian: '', trangThai: '', mvdPrefix: '', coSku: '', sku: '', search: '' }))
+      ? () => setFilters((prev) => ({ ...prev, from: todayStr, to: todayStr, kho: '', maGian: '', trangThai: '', mvdPrefix: '', mvdPrefixLen: 1, coSku: '', sku: '', search: '' }))
       : null);
   const filtersActive = hasAdvancedFilters || !!currentSearch || currentFrom !== todayStr || currentTo !== todayStr;
 
@@ -448,13 +458,14 @@ export default function HangHoanFilter(props) {
                    <button 
                      key={k} 
                      onClick={() => updateKho(k)} 
-                     className={`px-3 py-1.5 rounded-lg text-[11px] border transition-all cursor-pointer ${
+                     className={`px-2 py-1.5 rounded-lg text-[11px] whitespace-nowrap border transition-all cursor-pointer ${
                        currentKho === k 
                          ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold shadow-xs' 
                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
                      }`}
                    >
                      {k || 'Tất cả'}
+                     <Count n={filterCounts.kho?.[k]} />
                    </button>
                  ))}
                </div>
@@ -468,13 +479,14 @@ export default function HangHoanFilter(props) {
                    <button 
                      key={st} 
                      onClick={() => updateTrangThai(st)} 
-                     className={`px-3 py-1.5 rounded-lg text-[11px] border transition-all cursor-pointer ${
+                     className={`px-2 py-1.5 rounded-lg text-[11px] whitespace-nowrap border transition-all cursor-pointer ${
                        currentTrangThai === st 
                          ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold shadow-xs' 
                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
                      }`}
                    >
                      {st || 'Tất cả'}
+                     <Count n={filterCounts.trangThai?.[st]} />
                    </button>
                  ))}
                </div>
@@ -484,7 +496,33 @@ export default function HangHoanFilter(props) {
 
              {/* Ký tự đầu MVD */}
              <div>
-               <label className="block text-[10.5px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Ký tự đầu MVD</label>
+               <div className="flex items-center justify-between mb-1.5">
+                 <label className="text-[10.5px] font-bold text-slate-500 uppercase tracking-wide">Ký tự đầu MVD</label>
+                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                   <span>Số ký tự</span>
+                   <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden font-bold text-slate-700">
+                     <button
+                       type="button"
+                       onClick={() => updatePrefixLen(currentPrefixLen - 1)}
+                       disabled={currentPrefixLen <= 1}
+                       className="w-7 h-7 bg-slate-50 hover:bg-slate-100 disabled:opacity-40"
+                       title="Bớt 1 ký tự"
+                     >
+                       -
+                     </button>
+                     <span className="w-7 text-center">{currentPrefixLen}</span>
+                     <button
+                       type="button"
+                       onClick={() => updatePrefixLen(currentPrefixLen + 1)}
+                       disabled={currentPrefixLen >= 10}
+                       className="w-7 h-7 bg-slate-50 hover:bg-slate-100 disabled:opacity-40"
+                       title="Thêm 1 ký tự"
+                     >
+                       +
+                     </button>
+                   </div>
+                 </div>
+               </div>
                <div className="flex flex-wrap items-center gap-1.5">
                  <input
                    type="text" autoComplete="off" spellCheck="false"
@@ -519,13 +557,14 @@ export default function HangHoanFilter(props) {
                      key={val || 'all'}
                      type="button"
                      onClick={() => updateCoSku(val)}
-                     className={`px-3 py-1.5 rounded-lg text-[11px] border transition-all cursor-pointer ${
+                     className={`px-2 py-1.5 rounded-lg text-[11px] whitespace-nowrap border transition-all cursor-pointer ${
                        currentCoSku === val
                          ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold shadow-xs'
                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
                      }`}
                    >
                      {label}
+                     <Count n={filterCounts.coSku?.[val]} />
                    </button>
                  ))}
                </div>
@@ -564,7 +603,7 @@ export default function HangHoanFilter(props) {
                  updateKho('');
                  updateTrangThai('');
                  updateMaGian('');
-                 updateMvdPrefix('');
+                 updatePrefixLen(1);
                  updateCoSku('');
                  updateSku('');
                  handleToday();

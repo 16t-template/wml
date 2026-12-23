@@ -27,6 +27,49 @@ const normCode = (v) => {
   return s === '-' ? '' : s;
 };
 
+const inDateRange = (item, filters) => {
+  const ngay = toYMD(item.ngay_nhan);
+  if (filters.from && ngay < filters.from) return false;
+  if (filters.to && ngay > filters.to) return false;
+  return true;
+};
+
+// Kiểm tra 1 dòng theo mọi bộ lọc trừ ngày
+const matchFilters = (item, filters) => {
+  if (filters.kho && item.kho !== filters.kho) return false;
+  if (filters.maGian && item.ma_gian !== filters.maGian) return false;
+
+  if (filters.mvdPrefix && !normCode(item.mvd).startsWith(normCode(filters.mvdPrefix))) return false;
+
+  if (filters.coSku || filters.sku) {
+    const parent = normCode(item.sku);
+    const detail = normCode(item.sku_ct);
+    const hasSku = Boolean(parent || detail);
+    if (filters.coSku === 'co' && !hasSku) return false;
+    if (filters.coSku === 'khong' && hasSku) return false;
+    if (filters.sku && parent !== filters.sku && detail !== filters.sku) return false;
+  }
+
+  if (filters.trangThai) {
+    const itemTt = (item.trang_thai || '').toLowerCase().trim();
+    const fTt = filters.trangThai.toLowerCase().trim();
+    if (fTt === 'hoàn' || fTt === 'hoan') {
+      if (itemTt !== 'hoàn' && itemTt !== 'hoan' && itemTt !== '') return false;
+    } else if (fTt === 'trả' || fTt === 'tra') {
+      if (itemTt !== 'trả' && itemTt !== 'tra') return false;
+    } else if (itemTt !== fTt) {
+      return false;
+    }
+  }
+
+  if (filters.search) {
+    const searchable = `${item.mvd || ''} ${item.mvd_2 || ''} ${item.ma_gian || ''} ${item.sku || ''} ${item.sku_ct || ''} ${item.ten_sp || ''} ${item.tinh_trang || ''} ${item.trang_thai || ''} ${item.id_dh || ''}`;
+    if (!matchMultiKeyword(searchable, filters.search)) return false;
+  }
+
+  return true;
+};
+
 export default function HangHoanPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -48,6 +91,7 @@ export default function HangHoanPage() {
     maGian: '',
     trangThai: '',
     mvdPrefix: '', // ký tự đầu MVD, vd SPX / GRQ
+    mvdPrefixLen: 1, // số ký tự đầu dùng để gom nhóm nút bấm nhanh
     coSku: '', // '' | 'co' | 'khong'
     sku: '', // SKU cha hoặc SKU CT cụ thể
     search: '',
@@ -266,31 +310,43 @@ export default function HangHoanPage() {
     return [...new Set(data.map((i) => i.ma_gian).filter(Boolean))].sort();
   }, [data]);
 
-  // Gợi ý cho bộ lọc nâng cao, tính theo khoảng ngày đang chọn
-  const { mvdPrefixList, skuOptions } = useMemo(() => {
-    const prefixes = new Map();
-    const parents = new Map();
-    const details = new Map();
+  // Số lượng và gợi ý trong bộ lọc nâng cao. Mỗi nhóm đếm theo ngày + các lọc khác đang bật
+  // (bỏ qua chính nó), nên con số đúng bằng số dòng sẽ ra khi bấm nút đó.
+  const { mvdPrefixList, skuOptions, filterCounts } = useMemo(() => {
+    const rows = data.filter((item) => inDateRange(item, filters));
+    const pick = (override) => {
+      const f = { ...filters, ...override };
+      return rows.filter((item) => matchFilters(item, f));
+    };
+    const count = (key, values) => {
+      const base = pick({ [key]: '' });
+      const out = { '': base.length };
+      values.forEach((v) => {
+        out[v] = base.filter((item) => matchFilters(item, { [key]: v })).length;
+      });
+      return out;
+    };
     const add = (m, k) => k && m.set(k, (m.get(k) || 0) + 1);
-    data.forEach((item) => {
-      const ngay = toYMD(item.ngay_nhan);
-      if (filters.from && ngay < filters.from) return;
-      if (filters.to && ngay > filters.to) return;
-      add(prefixes, normCode(item.mvd).slice(0, 3));
-      const parent = normCode(item.sku);
-      const detail = normCode(item.sku_ct);
-      add(parents, parent);
-      if (detail !== parent) add(details, detail);
+
+    const prefixes = new Map();
+    pick({ mvdPrefix: '' }).forEach((item) => add(prefixes, normCode(item.mvd).slice(0, filters.mvdPrefixLen || 1)));
+
+    // Chọn "Không có SKU" sẽ bỏ SKU cụ thể và ngược lại, nên đếm khi đã bỏ lọc kia
+    const skus = new Map();
+    pick({ sku: '', coSku: filters.coSku === 'khong' ? '' : filters.coSku }).forEach((item) => {
+      new Set([normCode(item.sku), normCode(item.sku_ct)]).forEach((k) => add(skus, k));
     });
-    const skus = new Map(parents);
-    details.forEach((n, k) => skus.set(k, (skus.get(k) || 0) + n));
+    const coSku = count('coSku', ['co']);
+    coSku.khong = pick({ coSku: 'khong', sku: '' }).length;
+
     return {
       mvdPrefixList: [...prefixes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
       skuOptions: [...skus.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([value, n]) => ({ value, label: `${value} (${n})` })),
+      filterCounts: { kho: count('kho', ['KHO', 'BH']), trangThai: count('trangThai', ['Hoàn', 'Trả']), coSku },
     };
-  }, [data, filters.from, filters.to]);
+  }, [data, filters]);
 
   // Compute SKU Tong Map
   const skuTongMap = useMemo(() => {
@@ -327,48 +383,15 @@ export default function HangHoanPage() {
     return result;
   }, [data]);
 
-  // Filtered Data
-  const filteredData = useMemo(() => {
-    return data.filter((item) => {
-      const isSearching = Boolean(filters.search && filters.search.trim().length >= 3);
-      const ngay = toYMD(item.ngay_nhan);
-      if (!isSearching) {
-        if (filters.from && ngay < filters.from) return false;
-        if (filters.to && ngay > filters.to) return false;
-      }
-      if (filters.kho && item.kho !== filters.kho) return false;
-      if (filters.maGian && item.ma_gian !== filters.maGian) return false;
-
-      if (filters.mvdPrefix && !normCode(item.mvd).startsWith(normCode(filters.mvdPrefix))) return false;
-
-      if (filters.coSku || filters.sku) {
-        const parent = normCode(item.sku);
-        const detail = normCode(item.sku_ct);
-        const hasSku = Boolean(parent || detail);
-        if (filters.coSku === 'co' && !hasSku) return false;
-        if (filters.coSku === 'khong' && hasSku) return false;
-        if (filters.sku && parent !== filters.sku && detail !== filters.sku) return false;
-      }
-
-      if (filters.trangThai) {
-        const itemTt = (item.trang_thai || '').toLowerCase().trim();
-        const fTt = filters.trangThai.toLowerCase().trim();
-        if (fTt === 'hoàn' || fTt === 'hoan') {
-          if (itemTt !== 'hoàn' && itemTt !== 'hoan' && itemTt !== '') return false;
-        } else if (fTt === 'trả' || fTt === 'tra') {
-          if (itemTt !== 'trả' && itemTt !== 'tra') return false;
-        } else if (itemTt !== fTt) {
-          return false;
-        }
-      }
-
-      if (filters.search) {
-        const searchable = `${item.mvd || ''} ${item.mvd_2 || ''} ${item.ma_gian || ''} ${item.sku || ''} ${item.sku_ct || ''} ${item.ten_sp || ''} ${item.tinh_trang || ''} ${item.trang_thai || ''} ${item.id_dh || ''}`;
-        if (!matchMultiKeyword(searchable, filters.search)) return false;
-      }
-
-      return true;
-    }).sort((a, b) => b.rowIndex - a.rowIndex);
+  // Filtered Data: tìm kiếm luôn nằm trong khoảng ngày đang lọc.
+  // otherDaysCount = số dòng khớp tìm kiếm nhưng ở ngày khác, để gợi ý mở rộng.
+  const { filteredData, otherDaysCount } = useMemo(() => {
+    const matched = data.filter((item) => matchFilters(item, filters));
+    const inRange = matched.filter((item) => inDateRange(item, filters));
+    return {
+      filteredData: inRange.sort((a, b) => b.rowIndex - a.rowIndex),
+      otherDaysCount: filters.search.trim() ? matched.length - inRange.length : 0,
+    };
   }, [data, filters]);
 
   // Row Selection State
@@ -416,7 +439,8 @@ export default function HangHoanPage() {
     setIsDrawerOpen(true);
   };
 
-  const handleOpenCreate = () => {
+  // mvd: điền sẵn MVD (khi tìm không thấy). Hàm này cũng gắn thẳng vào onClick nên bỏ qua event.
+  const handleOpenCreate = (mvd) => {
     if (user?.role === 'kinhdoanh') {
       showToast('Tài khoản KINHDOANH không được thêm mới Dữ liệu Hàng hoàn.', 'warning');
       return;
@@ -425,7 +449,7 @@ export default function HangHoanPage() {
     ensureUdctData();
     setSelectedItem({
       ngay_nhan: filters.to || filters.from || todayStr,
-      mvd: '',
+      mvd: typeof mvd === 'string' ? mvd : '',
       mvd_2: '',
       ma_gian: '',
       anh_1: '',
@@ -445,6 +469,20 @@ export default function HangHoanPage() {
     setDrawerAutoScan(false);
     setIsDrawerOpen(true);
   };
+
+  // Tìm một mã (chữ + số liền nhau, từ 6 ký tự) mà không ra dòng nào -> cho thêm mới với mã đó
+  const searchCode = filters.search.trim().toUpperCase();
+  const emptyAction =
+    !loading && /^[A-Z0-9]{6,}$/.test(searchCode) ? (
+      <button
+        type="button"
+        onClick={() => handleOpenCreate(searchCode)}
+        className="mt-3 mx-auto px-4 py-2 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
+      >
+        <Plus className="w-4 h-4" />
+        Thêm mới với MVD {searchCode}
+      </button>
+    ) : null;
 
   // Nhận dữ liệu chuyển từ module Check ngày để mở form thêm mới đã điền sẵn.
   useEffect(() => {
@@ -961,6 +999,7 @@ export default function HangHoanPage() {
         maGianList={maGianList}
         mvdPrefixList={mvdPrefixList}
         skuOptions={skuOptions}
+        filterCounts={filterCounts}
         viewMode={viewMode}
         setViewMode={setViewModeAndSave}
         totalCount={filteredData.length}
@@ -981,6 +1020,21 @@ export default function HangHoanPage() {
         loading={loading}
       />
 
+      {otherDaysCount > 0 && (
+        <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
+          <span>
+            Còn <b>{otherDaysCount.toLocaleString('vi-VN')}</b> dòng khớp "{filters.search.trim()}" ở ngày khác.
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilters((prev) => ({ ...prev, from: '', to: '' }))}
+            className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white font-bold hover:bg-amber-100"
+          >
+            Tìm ở mọi ngày
+          </button>
+        </div>
+      )}
+
       {/* Main View: Table vs Card List */}
       <div className="flex-1 min-h-0 flex flex-col">
         {viewMode === 'card' ? (
@@ -991,6 +1045,7 @@ export default function HangHoanPage() {
             selectedIds={selectedIds}
             setSelectedIds={setSelectedIds}
             onOpenDetail={handleOpenDetail}
+            emptyAction={emptyAction}
             onOpenImagePreview={setPreviewImage}
             loading={loading}
           />
@@ -1002,6 +1057,7 @@ export default function HangHoanPage() {
             selectedIds={selectedIds}
             setSelectedIds={setSelectedIds}
             onOpenDetail={handleOpenDetail}
+            emptyAction={emptyAction}
             onOpenImagePreview={setPreviewImage}
             loading={loading}
           />

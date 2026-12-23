@@ -12,6 +12,7 @@ export default function HangHoanCardList({
   selectedIds = [],
   setSelectedIds = () => {},
   onOpenDetail = () => {},
+  emptyAction = null,
   onOpenImagePreview = () => {},
   checkNgaySet = null,
 }) {
@@ -72,6 +73,7 @@ export default function HangHoanCardList({
     return (
       <div className="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">
         Không có dữ liệu hàng hoàn phù hợp với bộ lọc.
+        {emptyAction}
       </div>
     );
   }
