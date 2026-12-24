@@ -20,6 +20,31 @@ import { fetchSheetData } from '../../services/googleSheetsApi';
 import { uploadImage } from '../../services/imageUploadService';
 import CameraCaptureModal from '../common/CameraCaptureModal';
 
+const TINH_TRANG_GOI_Y = ['sd rồi', 'móp', 'tt', 'xem lại đóng nhầm', 'xem lại chưa in'];
+
+/** Gợi ý tình trạng: bấm để thêm vào ô, bấm lại để bỏ. Chọn nhiều thì cách nhau dấu phẩy. */
+function TinhTrangGoiY({ value, onChange }) {
+  const parts = (value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const has = (s) => parts.some((x) => x.toLowerCase() === s);
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {TINH_TRANG_GOI_Y.map((s) => (
+        <button
+          key={s}
+          type="button"
+          aria-pressed={has(s)}
+          onClick={() => onChange((has(s) ? parts.filter((x) => x.toLowerCase() !== s) : [...parts, s]).join(', '))}
+          className={`px-2.5 py-1.5 rounded-lg border text-[11px] ${
+            has(s) ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold' : 'bg-white border-slate-200 text-slate-600 font-medium hover:bg-slate-50'
+          }`}
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function HangHoanDrawer({
   isOpen,
   mode = 'create', // 'create' | 'edit' | 'copy'
@@ -714,8 +739,8 @@ export default function HangHoanDrawer({
         className="px-3 py-2 border-b border-slate-100 last:border-0 hover:bg-blue-50/70 active:bg-blue-100/70 cursor-pointer transition-colors"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-bold text-slate-900 text-xs truncate">{mainCode}</span>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+            <span className="font-bold text-slate-900 text-xs break-all">{mainCode}</span>
             {subCode && (
               <span className="text-[10px] text-blue-600 bg-blue-50 border border-blue-200/60 px-1.5 py-0.5 rounded font-medium shrink-0">
                 {subCode}
@@ -1072,11 +1097,6 @@ export default function HangHoanDrawer({
                       ✕
                     </button>
                   )}
-                  {mvdSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto">
-                      {mvdSuggestions.map((item, i) => renderSuggestionItem(item, 'mvd', i))}
-                    </div>
-                  )}
                 </div>
                 <button
                   type="button"
@@ -1087,6 +1107,25 @@ export default function HangHoanDrawer({
                   <span>QR</span>
                 </button>
               </div>
+              {/* Gợi ý nằm trong form (không đè lên), đẩy các ô bên dưới xuống */}
+              {mvdSuggestions.length > 0 && (
+                <div className="mt-1.5 bg-white border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 px-3 py-1 flex items-center justify-between text-[11px] font-bold text-slate-500">
+                    <span>Gợi ý MVD ({mvdSuggestions.length})</span>
+                    <button
+                      type="button"
+                      onClick={() => setMvdSuggestions([])}
+                      className="text-slate-400 hover:text-rose-600 hover:bg-slate-200 px-1.5 py-0.5 rounded text-xs font-bold transition-colors"
+                      title="Đóng gợi ý"
+                    >
+                      ✕ Đóng
+                    </button>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto">
+                    {mvdSuggestions.map((item, i) => renderSuggestionItem(item, 'mvd', i))}
+                  </div>
+                </div>
+              )}
             </div>
 
                           {/* Duplicate MVD Notice */}
@@ -1375,6 +1414,9 @@ export default function HangHoanDrawer({
                     <button type="button" onClick={() => setSlg((prev) => prev + 1)} className="w-7 h-full flex items-center justify-center border border-slate-300 rounded-r-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">+</button>
                   </div>
                 </div>
+                <div className="col-span-4">
+                  <TinhTrangGoiY value={tinhTrang} onChange={setTinhTrang} />
+                </div>
               </div>
             )}
 
@@ -1404,6 +1446,7 @@ export default function HangHoanDrawer({
                 placeholder="Tình trạng (vd: nguyên seal, vỡ vỏ, móp méo...)"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500/20"
               />
+              <TinhTrangGoiY value={tinhTrang} onChange={setTinhTrang} />
             </div>}
 
             {/* Tên SP */}
